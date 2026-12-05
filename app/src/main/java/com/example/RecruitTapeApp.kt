@@ -69,7 +69,10 @@ class RecruitTapeApp : Application() {
         container = AppContainer(this)
         appScope.launch {
             container.repository.ensureModelCatalogSeeded()
-            container.repository.ensureSummaryTemplatesSeeded()
+            val dismissedBuiltInIds = runCatching {
+                container.settingsRepository.getCurrentSettings().dismissedBuiltInTemplateIds
+            }.getOrDefault(emptySet())
+            container.repository.ensureSummaryTemplatesSeeded(dismissedBuiltInIds)
         }
     }
 

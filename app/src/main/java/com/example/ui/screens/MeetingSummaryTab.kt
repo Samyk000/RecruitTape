@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,14 +63,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.SummaryTemplateEntity
 import com.example.data.SummaryTemplateSeeder
 import com.example.engine.ModelFitRecommendation
 import com.example.engine.ModelFitTier
+import com.example.engine.SummaryPromptSupport
 import com.example.ui.components.EditorialBadge
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.InlineStatusBanner
@@ -252,7 +258,7 @@ internal fun SummaryTabContent(
                             Text(
                                 text = if (isNoTemplate) "Natural conversation summary" else "Template active",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = RecruitTapeTokens.colors.studioAccent
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -295,11 +301,7 @@ internal fun SummaryTabContent(
                             Text(
                                 text = if (templatesExpanded) "Hide Templates" else "Templates",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (templatesExpanded || !isNoTemplate) {
-                                    RecruitTapeTokens.colors.studioAccent
-                                } else {
-                                    MaterialTheme.colorScheme.onBackground
-                                }
+                                color = MaterialTheme.colorScheme.onBackground
                             )
                         }
                     }
@@ -415,11 +417,7 @@ internal fun SummaryTabContent(
                                                         style = MaterialTheme.typography.labelMedium.copy(
                                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                                                         ),
-                                                        color = if (isSelected) {
-                                                            RecruitTapeTokens.colors.studioAccent
-                                                        } else {
-                                                            MaterialTheme.colorScheme.onBackground
-                                                        },
+                                                        color = MaterialTheme.colorScheme.onBackground,
                                                         maxLines = 1,
                                                         softWrap = false,
                                                         overflow = TextOverflow.Ellipsis,
@@ -540,7 +538,7 @@ internal fun SummaryTabContent(
                                                 fontWeight = FontWeight.Bold,
                                                 fontFeatureSettings = "tnum"
                                             ),
-                                            color = RecruitTapeTokens.colors.studioAccent,
+                                            color = MaterialTheme.colorScheme.onBackground,
                                             modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp)
                                         )
                                     }
@@ -649,62 +647,82 @@ internal fun SummaryTabContent(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(Modifier.height(6.dp))
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                val summaryRows = remember(detail.summaries) {
+                                    detail.summaries.chunked(3)
+                                }
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    detail.summaries.forEach { savedItem ->
-                                        key(savedItem.id) {
-                                            val isCurrent = savedItem.id == summary.id
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = if (isCurrent) {
-                                                    RecruitTapeTokens.colors.studioAccentContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.surfaceVariant
-                                                },
-                                                border = BorderStroke(
-                                                    width = if (isCurrent) 1.3.dp else 1.dp,
-                                                    color = if (isCurrent) {
-                                                        RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.6f)
-                                                    } else {
-                                                        RecruitTapeTokens.colors.hairline
-                                                    }
-                                                ),
-                                                onClick = { onSelectSavedSummary(savedItem.id) }
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    Text(
-                                                        text = savedItem.templateTitle,
-                                                        style = MaterialTheme.typography.labelMedium.copy(
-                                                            fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium
-                                                        ),
+                                    summaryRows.forEach { rowItems ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            rowItems.forEach { savedItem ->
+                                                key(savedItem.id) {
+                                                    val isCurrent = savedItem.id == summary.id
+                                                    Surface(
+                                                        shape = CircleShape,
                                                         color = if (isCurrent) {
-                                                            RecruitTapeTokens.colors.studioAccent
+                                                            RecruitTapeTokens.colors.studioAccentContainer
                                                         } else {
-                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                            MaterialTheme.colorScheme.surfaceVariant
                                                         },
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Box(
+                                                        border = BorderStroke(
+                                                            width = if (isCurrent) 1.3.dp else 1.dp,
+                                                            color = if (isCurrent) {
+                                                                RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.7f)
+                                                            } else {
+                                                                RecruitTapeTokens.colors.hairline
+                                                            }
+                                                        ),
                                                         modifier = Modifier
-                                                            .size(20.dp)
-                                                            .clickable { onDeleteSavedSummary(savedItem.id) },
-                                                        contentAlignment = Alignment.Center
+                                                            .weight(1f)
+                                                            .heightIn(min = 34.dp),
+                                                        onClick = { onSelectSavedSummary(savedItem.id) }
                                                     ) {
-                                                        Icon(
-                                                            imageVector = Icons.Default.Close,
-                                                            contentDescription = "Remove ${savedItem.templateTitle} summary",
-                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            modifier = Modifier.size(13.dp)
-                                                        )
+                                                        Row(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(start = 8.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                        ) {
+                                                            Text(
+                                                                text = savedItem.templateTitle,
+                                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                                    fontSize = 11.sp,
+                                                                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium
+                                                                ),
+                                                                color = if (isCurrent) {
+                                                                    MaterialTheme.colorScheme.onBackground
+                                                                } else {
+                                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                                },
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                modifier = Modifier.weight(1f)
+                                                            )
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(18.dp)
+                                                                    .clickable { onDeleteSavedSummary(savedItem.id) },
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Default.Close,
+                                                                    contentDescription = "Remove ${savedItem.templateTitle} summary",
+                                                                    tint = RecruitTapeTokens.colors.removedInk,
+                                                                    modifier = Modifier.size(12.dp)
+                                                                )
+                                                            }
+                                                        }
                                                     }
                                                 }
+                                            }
+                                            repeat(3 - rowItems.size) {
+                                                Spacer(Modifier.weight(1f))
                                             }
                                         }
                                     }
@@ -716,27 +734,42 @@ internal fun SummaryTabContent(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.Top,
+                                verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                FlowRow(
-                                    modifier = Modifier.weight(1f),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    EditorialBadge(
-                                        label = summary.templateTitle.uppercase(),
-                                        contentColor = RecruitTapeTokens.colors.studioAccent,
-                                        containerColor = RecruitTapeTokens.colors.studioAccentContainer,
-                                        mono = true
-                                    )
-                                    EditorialBadge(
-                                        label = summary.modelUsed,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        mono = true
-                                    )
+                                val shortModel = remember(summary.modelUsed) {
+                                    SummaryPromptSupport.formatShortModelName(summary.modelUsed)
                                 }
+                                val titleColor = MaterialTheme.colorScheme.onBackground
+                                val modelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                Text(
+                                    text = buildAnnotatedString {
+                                        withStyle(
+                                            SpanStyle(
+                                                fontWeight = FontWeight.Bold,
+                                                color = titleColor
+                                            )
+                                        ) {
+                                            append(summary.templateTitle)
+                                        }
+                                        withStyle(
+                                            SpanStyle(
+                                                fontWeight = FontWeight.Medium,
+                                                color = modelColor
+                                            )
+                                        ) {
+                                            append(" (")
+                                            append(shortModel)
+                                            append(")")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 6.dp)
+                                )
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {

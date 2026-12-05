@@ -277,4 +277,21 @@ class RecruitTapeRepositoryTest {
         assertEquals(1, afterDiscard.size)
         assertEquals("tpl_c", afterDiscard.first().templateId)
     }
+
+    @Test
+    fun `deleting built-in template skips re-seeding across app restart when dismissed`() = runTest {
+        repository.ensureSummaryTemplatesSeeded()
+        val initialTemplates = repository.summaryTemplates.first()
+        val builtInTarget = initialTemplates.first { it.isBuiltIn }
+
+        repository.deleteTemplate(builtInTarget.id)
+        val afterDelete = repository.summaryTemplates.first()
+        assertTrue(afterDelete.none { it.id == builtInTarget.id })
+
+        // Re-running startup seeding with dismissed ID preserves the user's deletion
+        repository.ensureSummaryTemplatesSeeded(dismissedBuiltInIds = setOf(builtInTarget.id))
+        val afterRestart = repository.summaryTemplates.first()
+        assertTrue(afterRestart.none { it.id == builtInTarget.id })
+        assertEquals(initialTemplates.size - 1, afterRestart.size)
+    }
 }

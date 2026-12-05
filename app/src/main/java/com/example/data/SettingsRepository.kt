@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.AppSettingsStore
 import kotlinx.coroutines.CoroutineScope
@@ -79,6 +80,7 @@ data class AppSettings(
     val showConsentChecklist: Boolean = true,
     val onboardingCompleted: Boolean = false,
     val defaultSummaryTemplateId: String = SummaryTemplateSeeder.DEFAULT_TEMPLATE_ID,
+    val dismissedBuiltInTemplateIds: Set<String> = emptySet(),
     val captureMode: AudioCaptureMode = AudioCaptureMode.SPEAKERPHONE_ROOM,
     val liveTranscriptEnabled: Boolean = true,
     val themeMode: AppThemeMode = AppThemeMode.LIGHT,
@@ -163,6 +165,7 @@ class SettingsRepository(private val context: Context) : AppSettingsStore {
         val SHOW_CONSENT_CHECKLIST = booleanPreferencesKey("show_consent_checklist")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val DEFAULT_SUMMARY_TEMPLATE_ID = stringPreferencesKey("default_summary_template_id")
+        val DISMISSED_BUILTIN_TEMPLATE_IDS = stringSetPreferencesKey("dismissed_builtin_template_ids")
         val CAPTURE_MODE = stringPreferencesKey("capture_mode")
         val LIVE_TRANSCRIPT_ENABLED = booleanPreferencesKey("live_transcript_enabled")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -194,6 +197,7 @@ class SettingsRepository(private val context: Context) : AppSettingsStore {
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             defaultSummaryTemplateId = prefs[Keys.DEFAULT_SUMMARY_TEMPLATE_ID]
                 ?: SummaryTemplateSeeder.DEFAULT_TEMPLATE_ID,
+            dismissedBuiltInTemplateIds = prefs[Keys.DISMISSED_BUILTIN_TEMPLATE_IDS] ?: emptySet(),
             captureMode = prefs[Keys.CAPTURE_MODE]?.let { runCatching { AudioCaptureMode.valueOf(it) }.getOrNull() }
                 ?: AudioCaptureMode.SPEAKERPHONE_ROOM,
             liveTranscriptEnabled = prefs[Keys.LIVE_TRANSCRIPT_ENABLED] ?: true,
@@ -263,6 +267,14 @@ class SettingsRepository(private val context: Context) : AppSettingsStore {
 
     override suspend fun setDefaultSummaryTemplateId(templateId: String) {
         context.settingsDataStore.edit { it[Keys.DEFAULT_SUMMARY_TEMPLATE_ID] = templateId }
+    }
+
+    override suspend fun markBuiltInTemplateDismissed(templateId: String) {
+        if (templateId.isBlank()) return
+        context.settingsDataStore.edit { prefs ->
+            val current = prefs[Keys.DISMISSED_BUILTIN_TEMPLATE_IDS] ?: emptySet()
+            prefs[Keys.DISMISSED_BUILTIN_TEMPLATE_IDS] = current + templateId
+        }
     }
 
     override suspend fun setCaptureMode(mode: AudioCaptureMode) {

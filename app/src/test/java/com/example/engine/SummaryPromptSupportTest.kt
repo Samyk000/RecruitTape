@@ -122,4 +122,13 @@ class SummaryPromptSupportTest {
         assertTrue(block.contains("[00:12] Sameer: \"Budget approved for Q3.\""))
         assertFalse(block.contains("00:30"))
     }
+
+    @Test
+    fun `formatShortModelName trims cloud prefixes provider namespaces variant suffixes and quantization tags`() {
+        assertEquals("gpt-4o-mini", SummaryPromptSupport.formatShortModelName("Cloud · openai/gpt-4o-mini"))
+        assertEquals("gemini-2.5-flash", SummaryPromptSupport.formatShortModelName("Cloud · google/gemini-2.5-flash:free"))
+        assertEquals("Qwen2.5 1.5B", SummaryPromptSupport.formatShortModelName("Qwen2.5 1.5B Instruct (Q4)"))
+        assertEquals("Gemma 2 2B", SummaryPromptSupport.formatShortModelName("Gemma 2 2B IT (Q4)"))
+        assertEquals("AI", SummaryPromptSupport.formatShortModelName("   "))
+    }
 }

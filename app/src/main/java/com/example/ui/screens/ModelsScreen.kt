@@ -190,8 +190,8 @@ fun ModelsScreen(
         val uiPrefs = RecruitTapeTokens.prefs
         val settingsSegColors = SegmentedButtonDefaults.colors(
             activeContainerColor = RecruitTapeTokens.colors.studioAccentContainer,
-            activeContentColor = RecruitTapeTokens.colors.studioAccent,
-            activeBorderColor = RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.55f),
+            activeContentColor = MaterialTheme.colorScheme.onBackground,
+            activeBorderColor = RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.65f),
             inactiveContainerColor = MaterialTheme.colorScheme.surface,
             inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             inactiveBorderColor = RecruitTapeTokens.colors.hairline
@@ -338,8 +338,7 @@ fun ModelsScreen(
             activeTemplateId = settings.defaultSummaryTemplateId,
             onSelectTemplate = viewModel::setDefaultSummaryTemplateId,
             onSaveCustomTemplate = viewModel::saveCustomTemplate,
-            onDuplicateTemplate = viewModel::duplicateTemplate,
-            onDeleteCustomTemplate = viewModel::deleteCustomTemplate,
+            onDeleteTemplate = viewModel::deleteTemplate,
             onDismiss = { showTemplatesSheet = false }
         )
     }

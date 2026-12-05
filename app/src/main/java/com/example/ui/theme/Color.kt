@@ -16,8 +16,8 @@ val ObsidianSpecularBottom = Color(0xFF20242C) // Quiet bottom edge
 val ObsidianDockRimTop = Color(0xFF363C49)     // Precision upper dock rim
 val ObsidianDockRimBottom = Color(0xFF22262F)  // Quiet receding lower dock rim
 
-val WarmIvoryInk = Color(0xFFF4F5F7)
-val SilverGraphite = Color(0xFF9096A6)
+val WarmIvoryInk = Color(0xFFFFFFFF)
+val SilverGraphite = Color(0xFFA8AEBC)
 
 // =============================================================================
 // Hairline Alabaster Paper Light — Architectural Ink & Paper Palette
@@ -30,9 +30,9 @@ val WarmStoneDark = Color(0xFFCFCBC2)
 val LightSpecularTop = Color(0xFFE6E4DE)
 val LightSpecularBottom = Color(0xFFDAD7CF)
 
-val CharcoalInk = Color(0xFF111214)
-val SlateGraphite = Color(0xFF5C606B)
-val MutedStone = Color(0xFF7B808C)
+val CharcoalInk = Color(0xFF000000)
+val SlateGraphite = Color(0xFF4B505B)
+val MutedStone = Color(0xFF6E7480)
 
 // =============================================================================
 // 6 Curated Studio Accent Signals (Crisp Light & Dark Contrast + Rich Tints)

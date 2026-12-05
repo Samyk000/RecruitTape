@@ -253,7 +253,7 @@ fun RecruitTapeShell(
                             label = { Text(dest.label) },
                             colors = NavigationRailItemDefaults.colors(
                                 selectedIconColor = RecruitTapeTokens.colors.studioAccent,
-                                selectedTextColor = RecruitTapeTokens.colors.studioAccent,
+                                selectedTextColor = MaterialTheme.colorScheme.onBackground,
                                 indicatorColor = RecruitTapeTokens.colors.studioAccentContainer,
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -424,7 +424,7 @@ private fun FloatingGlassNavDock(
                         )
                         val labelColor by animateColorAsState(
                             targetValue = if (selected) {
-                                colors.studioAccent
+                                MaterialTheme.colorScheme.onBackground
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },

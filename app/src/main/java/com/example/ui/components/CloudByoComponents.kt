@@ -226,7 +226,7 @@ private fun ByoTargetOptionCard(
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                 ),
-                color = if (selected) colors.studioAccent else MaterialTheme.colorScheme.onBackground,
+                color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -243,14 +243,15 @@ private fun ByoTargetOptionCard(
 }
 
 /**
- * Single-line 4-card provider preset bar: OpenRouter · OpenAI · Groq · Local.
+ * Single-line provider preset bar (4 providers in Onboarding, 3 Cloud providers in Settings → Cloud).
  * Always remains on one balanced horizontal line without wrapping.
  */
 @Composable
 fun ByoSingleLinePresetRow(
     currentBaseUrl: String,
     onSelectPreset: (ByoProviderPreset) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    presets: List<ByoProviderPreset> = ByoProviderPreset.entries
 ) {
     val colors = RecruitTapeTokens.colors
     val haptic = LocalHapticFeedback.current
@@ -258,10 +259,10 @@ fun ByoSingleLinePresetRow(
 
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (presets.size <= 3) 8.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ByoProviderPreset.entries.forEach { preset ->
+        presets.forEach { preset ->
             val isActive = currentBaseUrl.contains(preset.urlMarker, ignoreCase = true)
             val interaction = remember { MutableInteractionSource() }
             val container by animateColorAsState(
@@ -292,15 +293,15 @@ fun ByoSingleLinePresetRow(
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier.padding(horizontal = 6.dp)
                 ) {
                     Text(
                         text = preset.label,
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 11.5.sp,
+                            fontSize = if (presets.size <= 3) 12.sp else 11.5.sp,
                             fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium
                         ),
-                        color = if (isActive) colors.studioAccent else MaterialTheme.colorScheme.onBackground,
+                        color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
@@ -397,7 +398,7 @@ fun OpenRouterModelBrowserPanel(
                     Spacer(Modifier.width(7.dp))
                     Text(
                         text = if (models.isEmpty()) "Get Models" else "Refresh Models (${models.size})",
-                        color = colors.studioAccent,
+                        color = MaterialTheme.colorScheme.onBackground,
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
@@ -593,7 +594,7 @@ fun OpenRouterModelBrowserPanel(
                                             if (option.isFree) {
                                                 EditorialBadge(
                                                     label = "FREE",
-                                                    contentColor = colors.studioAccent,
+                                                    contentColor = MaterialTheme.colorScheme.onBackground,
                                                     containerColor = colors.studioAccentContainer,
                                                     mono = true
                                                 )

@@ -103,6 +103,16 @@ class RecorderViewModelTest {
         assertEquals(false, fakeSettings.state.value.liveTranscriptEnabled)
     }
 
+    @Test
+    fun `discardSavedMeeting clears prompt and deletes saved meeting files`() {
+        RecordingStateHolder.update { it.copy(lastSavedMeetingId = 99L, lastSavedMeetingTitle = "Test Call") }
+        viewModel.discardSavedMeeting(99L)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(null, RecordingStateHolder.telemetry.value.lastSavedMeetingId)
+        assertEquals(listOf(99L), fakeRepo.deletedIds)
+    }
+
     private class FakeRecordingGateway : RecordingServiceGateway {
         var startedArchiveFormat: String? = null
         var startedCaptureMode: AudioCaptureMode? = null
@@ -171,6 +181,7 @@ class RecorderViewModelTest {
 
     private class FakeArchiveRepo : MeetingArchiveRepository {
         val renamedCalls = mutableListOf<Pair<Long, String>>()
+        val deletedIds = mutableListOf<Long>()
         override val meetings: Flow<List<MeetingEntity>> = flowOf(emptyList())
         override val summarizedMeetingIds: Flow<Set<Long>> = flowOf(emptySet())
         override fun searchMeetings(query: String): Flow<List<MeetingEntity>> = flowOf(emptyList())
@@ -190,6 +201,8 @@ class RecorderViewModelTest {
         override suspend fun addManualSpeakerAndAssign(meetingId: Long, segmentId: Long, displayName: String, roleTag: String) = Unit
         override suspend fun clearSegmentSpeaker(meetingId: Long, segmentId: Long) = Unit
         override suspend fun updateTranscriptSegmentText(segmentId: Long, newText: String) = Unit
-        override suspend fun deleteMeetingWithFiles(meetingId: Long) = Unit
+        override suspend fun deleteMeetingWithFiles(meetingId: Long) {
+            deletedIds.add(meetingId)
+        }
     }
 }

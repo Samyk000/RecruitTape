@@ -326,4 +326,24 @@ internal object SummaryPromptSupport {
         }
         return text
     }
+
+    fun formatShortModelName(modelUsed: String): String {
+        var clean = modelUsed.trim()
+        if (clean.isEmpty()) return "AI"
+        if (clean.startsWith("Cloud · ", ignoreCase = true)) {
+            clean = clean.removeRange(0, "Cloud · ".length).trim()
+        }
+        if ('/' in clean) {
+            clean = clean.substringAfterLast('/').trim()
+        }
+        if (':' in clean && !clean.contains(' ')) {
+            clean = clean.substringBefore(':').trim()
+        }
+        clean = clean
+            .replace(Regex("\\s*\\(Q[^)]*\\)", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s+Instruct\\b", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\s+IT\\b", RegexOption.IGNORE_CASE), "")
+            .trim()
+        return clean.ifEmpty { modelUsed.trim() }
+    }
 }

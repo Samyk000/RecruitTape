@@ -79,8 +79,8 @@ internal fun AppearanceTab(
 
     val appearanceSegColors = SegmentedButtonDefaults.colors(
         activeContainerColor = RecruitTapeTokens.colors.studioAccentContainer,
-        activeContentColor = RecruitTapeTokens.colors.studioAccent,
-        activeBorderColor = RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.55f),
+        activeContentColor = MaterialTheme.colorScheme.onBackground,
+        activeBorderColor = RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.65f),
         inactiveContainerColor = MaterialTheme.colorScheme.surface,
         inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         inactiveBorderColor = RecruitTapeTokens.colors.hairline
@@ -126,7 +126,17 @@ internal fun AppearanceTab(
                             shape = SegmentedButtonDefaults.itemShape(idx, AppThemeMode.entries.size),
                             colors = appearanceSegColors,
                             icon = {
-                                Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                                val isModeSelected = settings.themeMode == mode
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (isModeSelected) {
+                                        RecruitTapeTokens.colors.studioAccent
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(16.dp)
+                                )
                             },
                             modifier = Modifier.testTag("theme_mode_${mode.name.lowercase()}")
                         ) {
@@ -242,11 +252,7 @@ internal fun AppearanceTab(
                                             style = MaterialTheme.typography.labelMedium.copy(
                                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                                             ),
-                                            color = if (isSelected) {
-                                                RecruitTapeTokens.colors.studioAccent
-                                            } else {
-                                                MaterialTheme.colorScheme.onBackground
-                                            },
+                                            color = MaterialTheme.colorScheme.onBackground,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )

@@ -146,8 +146,8 @@ internal fun ActiveSetupTab(
         item {
             val formatSegColors = SegmentedButtonDefaults.colors(
                 activeContainerColor = RecruitTapeTokens.colors.studioAccentContainer,
-                activeContentColor = RecruitTapeTokens.colors.studioAccent,
-                activeBorderColor = RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.55f),
+                activeContentColor = MaterialTheme.colorScheme.onBackground,
+                activeBorderColor = RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.65f),
                 inactiveContainerColor = MaterialTheme.colorScheme.background,
                 inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 inactiveBorderColor = RecruitTapeTokens.colors.hairlineStrong
@@ -331,7 +331,7 @@ internal fun ActiveSetupTab(
                             Spacer(Modifier.width(8.dp))
                             EditorialBadge(
                                 label = if (hw.supportsArm64Native) "${hw.primaryAbi.uppercase(Locale.US)} · NATIVE" else "${hw.primaryAbi.uppercase(Locale.US)} · CLOUD",
-                                contentColor = if (hw.supportsArm64Native) colors.studioAccent else colors.modifiedInk,
+                                contentColor = MaterialTheme.colorScheme.onBackground,
                                 containerColor = if (hw.supportsArm64Native) colors.studioAccentContainer else colors.modifiedContainer,
                                 mono = true
                             )
@@ -444,7 +444,7 @@ private fun EngineSelectionCard(
             }
             EditorialBadge(
                 label = activeBadge,
-                contentColor = if (isConfigured) RecruitTapeTokens.colors.studioAccent else RecruitTapeTokens.colors.modifiedInk,
+                contentColor = MaterialTheme.colorScheme.onBackground,
                 containerColor = if (isConfigured) RecruitTapeTokens.colors.studioAccentContainer else RecruitTapeTokens.colors.modifiedContainer,
                 mono = true
             )
@@ -460,8 +460,8 @@ private fun EngineSelectionCard(
         Spacer(Modifier.height(12.dp))
         val engineSegColors = SegmentedButtonDefaults.colors(
             activeContainerColor = RecruitTapeTokens.colors.studioAccentContainer,
-            activeContentColor = RecruitTapeTokens.colors.studioAccent,
-            activeBorderColor = RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.55f),
+            activeContentColor = MaterialTheme.colorScheme.onBackground,
+            activeBorderColor = RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.65f),
             inactiveContainerColor = MaterialTheme.colorScheme.surface,
             inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             inactiveBorderColor = RecruitTapeTokens.colors.hairline
@@ -473,7 +473,16 @@ private fun EngineSelectionCard(
                 shape = SegmentedButtonDefaults.itemShape(0, 2),
                 colors = engineSegColors,
                 icon = {
-                    Icon(Icons.Outlined.PhoneAndroid, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(
+                        imageVector = Icons.Outlined.PhoneAndroid,
+                        contentDescription = null,
+                        tint = if (mode == InferenceEngineMode.LOCAL_ON_DEVICE) {
+                            RecruitTapeTokens.colors.studioAccent
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(16.dp)
+                    )
                 },
                 modifier = Modifier.testTag("${modeTagPrefix}_mode_local")
             ) {
@@ -485,7 +494,16 @@ private fun EngineSelectionCard(
                 shape = SegmentedButtonDefaults.itemShape(1, 2),
                 colors = engineSegColors,
                 icon = {
-                    Icon(Icons.Outlined.CloudQueue, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(
+                        imageVector = Icons.Outlined.CloudQueue,
+                        contentDescription = null,
+                        tint = if (mode == InferenceEngineMode.BYO_ENDPOINT) {
+                            RecruitTapeTokens.colors.studioAccent
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(16.dp)
+                    )
                 },
                 modifier = Modifier.testTag("${modeTagPrefix}_mode_byo")
             ) {
@@ -594,7 +612,7 @@ private fun EngineSelectionCard(
                                 if (isSelected) {
                                     EditorialBadge(
                                         label = "ACTIVE",
-                                        contentColor = RecruitTapeTokens.colors.studioAccent,
+                                        contentColor = MaterialTheme.colorScheme.onBackground,
                                         containerColor = MaterialTheme.colorScheme.surface,
                                         mono = true
                                     )

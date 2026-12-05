@@ -351,13 +351,8 @@ fun MeetingDetailScreen(
                     selectedTemplateId = savedId
                 }
             },
-            onDuplicateTemplate = { source ->
-                viewModel.duplicateTemplate(source) { copy ->
-                    selectedTemplateId = copy.id
-                }
-            },
-            onDeleteCustomTemplate = { tplId ->
-                viewModel.deleteCustomTemplate(tplId)
+            onDeleteTemplate = { tplId ->
+                viewModel.deleteTemplate(tplId)
             },
             onDismiss = { showTemplateSheet = false }
         )
@@ -422,8 +417,8 @@ fun MeetingDetailScreen(
         // Segmented Switcher: Transcript | Summary
         val detailSegColors = SegmentedButtonDefaults.colors(
             activeContainerColor = RecruitTapeTokens.colors.studioAccentContainer,
-            activeContentColor = RecruitTapeTokens.colors.studioAccent,
-            activeBorderColor = RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.55f),
+            activeContentColor = MaterialTheme.colorScheme.onBackground,
+            activeBorderColor = RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.65f),
             inactiveContainerColor = MaterialTheme.colorScheme.surface,
             inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             inactiveBorderColor = RecruitTapeTokens.colors.hairline

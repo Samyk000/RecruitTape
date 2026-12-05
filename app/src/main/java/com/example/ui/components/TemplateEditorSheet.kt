@@ -35,13 +35,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -153,10 +153,10 @@ fun TemplateManagerSheet(
     activeTemplateId: String,
     onSelectTemplate: (String) -> Unit,
     onSaveCustomTemplate: (existingId: String?, title: String, description: String, markdownSections: String) -> Unit,
-    onDuplicateTemplate: (SummaryTemplateEntity) -> Unit,
-    onDeleteCustomTemplate: (String) -> Unit,
+    onDeleteTemplate: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var pendingDeleteTemplate by remember { mutableStateOf<SummaryTemplateEntity?>(null) }
     var editingMode by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<String?>(null) }
     var initialTitle by remember { mutableStateOf("") }
@@ -362,6 +362,47 @@ fun TemplateManagerSheet(
 
                 HorizontalDivider(thickness = 1.dp, color = RecruitTapeTokens.colors.hairline)
 
+                pendingDeleteTemplate?.let { target ->
+                    ConfirmDestructiveDialog(
+                        title = "Delete Template?",
+                        message = "Permanently deletes \"${target.title}\". Summaries already generated with it stay saved.",
+                        confirmLabel = "Delete",
+                        confirmTestTag = "confirm_delete_template_button",
+                        onDismiss = { pendingDeleteTemplate = null },
+                        onConfirm = {
+                            pendingDeleteTemplate = null
+                            onDeleteTemplate(target.id)
+                        }
+                    )
+                }
+
+                if (templates.isEmpty()) {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, RecruitTapeTokens.colors.hairline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 18.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "No templates saved",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = "Tap + New above to create a custom layout. Summaries still run cleanly in automatic mode.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
                 templates.forEach { tpl ->
                     key(tpl.id) {
                         val isSelected = tpl.id == activeTemplateId
@@ -375,57 +416,40 @@ fun TemplateManagerSheet(
 
                         Surface(
                             shape = MaterialTheme.shapes.medium,
-                            color = if (isSelected) RecruitTapeTokens.colors.studioAccentContainer else MaterialTheme.colorScheme.surface,
+                            color = MaterialTheme.colorScheme.surface,
                             border = BorderStroke(
                                 width = if (isSelected) 1.4.dp else 1.dp,
                                 color = if (isSelected) {
-                                    RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.55f)
+                                    RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.7f)
                                 } else {
                                     RecruitTapeTokens.colors.hairline
                                 }
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(enabled = !isClosing) {
-                                    onSelectTemplate(tpl.id)
-                                    closeSheetSmoothly()
-                                }
                                 .testTag("template_item_${tpl.id}")
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
+                                    Text(
+                                        text = tpl.title,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            text = tpl.title,
-                                            style = MaterialTheme.typography.titleSmall.copy(
-                                                fontWeight = FontWeight.SemiBold
-                                            ),
-                                            color = MaterialTheme.colorScheme.onBackground,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false)
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        EditorialBadge(
-                                            label = if (tpl.isBuiltIn) "BUILT-IN" else "CUSTOM",
-                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                            mono = true
-                                        )
-                                    }
+                                    )
                                     if (isSelected) {
+                                        Spacer(Modifier.width(8.dp))
                                         Icon(
                                             imageVector = Icons.Default.Check,
                                             contentDescription = "Selected template",
@@ -446,11 +470,7 @@ fun TemplateManagerSheet(
                                 Text(
                                     text = headingsPreview,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (tpl.markdownSections.contains("## ")) {
-                                        RecruitTapeTokens.colors.studioAccent
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -458,72 +478,120 @@ fun TemplateManagerSheet(
                                 HorizontalDivider(
                                     thickness = 1.dp,
                                     color = RecruitTapeTokens.colors.hairline.copy(alpha = 0.7f),
-                                    modifier = Modifier.padding(top = 3.dp, bottom = 1.dp)
+                                    modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
                                 )
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (tpl.isBuiltIn) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                openEditor(
-                                                    id = null,
-                                                    title = "${tpl.title} (Custom)",
-                                                    description = tpl.description,
-                                                    sections = tpl.markdownSections
-                                                )
+                                    OutlinedButton(
+                                        onClick = {
+                                            onSelectTemplate(tpl.id)
+                                            closeSheetSmoothly()
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = if (isSelected) {
+                                                RecruitTapeTokens.colors.studioAccentContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.surface
                                             },
-                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                                            modifier = Modifier
-                                                .height(36.dp)
-                                                .testTag("duplicate_edit_template_${tpl.id}")
-                                        ) {
+                                            contentColor = MaterialTheme.colorScheme.onBackground
+                                        ),
+                                        border = BorderStroke(
+                                            width = if (isSelected) 1.3.dp else 1.dp,
+                                            color = if (isSelected) {
+                                                RecruitTapeTokens.colors.studioAccent
+                                            } else {
+                                                RecruitTapeTokens.colors.hairlineStrong
+                                            }
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(36.dp)
+                                            .testTag("select_template_${tpl.id}")
+                                    ) {
+                                        if (isSelected) {
                                             Icon(
-                                                Icons.Outlined.ContentCopy,
+                                                imageVector = Icons.Default.Check,
                                                 contentDescription = null,
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("Duplicate & Edit", style = MaterialTheme.typography.labelMedium)
-                                        }
-                                    } else {
-                                        OutlinedButton(
-                                            onClick = {
-                                                openEditor(
-                                                    id = tpl.id,
-                                                    title = tpl.title,
-                                                    description = tpl.description,
-                                                    sections = tpl.markdownSections
-                                                )
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                                            modifier = Modifier.height(36.dp)
-                                        ) {
-                                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("Edit", style = MaterialTheme.typography.labelMedium)
-                                        }
-                                        TextButton(
-                                            onClick = { onDeleteCustomTemplate(tpl.id) },
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                            modifier = Modifier.height(36.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Outlined.DeleteOutline,
-                                                contentDescription = "Delete template",
-                                                tint = RecruitTapeTokens.colors.removedInk,
-                                                modifier = Modifier.size(16.dp)
+                                                tint = RecruitTapeTokens.colors.studioAccent,
+                                                modifier = Modifier.size(14.dp)
                                             )
                                             Spacer(Modifier.width(4.dp))
-                                            Text(
-                                                "Delete",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = RecruitTapeTokens.colors.removedInk
-                                            )
                                         }
+                                        Text(
+                                            text = if (isSelected) "Selected" else "Select",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            openEditor(
+                                                id = tpl.id,
+                                                title = tpl.title,
+                                                description = tpl.description,
+                                                sections = tpl.markdownSections
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, RecruitTapeTokens.colors.hairlineStrong),
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(36.dp)
+                                            .testTag("edit_template_${tpl.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Edit,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "Edit",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = { pendingDeleteTemplate = tpl },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            RecruitTapeTokens.colors.removedInk.copy(alpha = 0.35f)
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(36.dp)
+                                            .testTag("delete_template_${tpl.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DeleteOutline,
+                                            contentDescription = null,
+                                            tint = RecruitTapeTokens.colors.removedInk,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "Delete",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = RecruitTapeTokens.colors.removedInk,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
@@ -757,8 +825,8 @@ private fun GuideTipRow(number: String, text: String) {
     ) {
         Text(
             text = number,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = RecruitTapeTokens.colors.studioAccent
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onBackground
         )
         Text(
             text = text,

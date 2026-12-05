@@ -84,13 +84,13 @@ fun CompactModelCard(
 
     val badgeSpec: Triple<String, Color, Color>? = when {
         !isOnboardingMode && isActiveSelected && isReady ->
-            Triple("ACTIVE", colors.studioAccent, colors.studioAccentContainer)
+            Triple("ACTIVE", MaterialTheme.colorScheme.onBackground, colors.studioAccentContainer)
         !isOnboardingMode && isReady ->
             Triple("READY", MaterialTheme.colorScheme.onBackground, MaterialTheme.colorScheme.surfaceVariant)
         compat == ModelCompatibility.HIGH_RAM_WARNING ->
-            Triple("HIGH RAM", colors.modifiedInk, colors.modifiedContainer)
+            Triple("HIGH RAM", MaterialTheme.colorScheme.onBackground, colors.modifiedContainer)
         compat == ModelCompatibility.RECOMMENDED || model.isRecommended ->
-            Triple("REC", colors.studioAccent, colors.studioAccentContainer)
+            Triple("REC", MaterialTheme.colorScheme.onBackground, colors.studioAccentContainer)
         else -> null
     }
 
@@ -181,7 +181,7 @@ fun CompactModelCard(
                             Icon(
                                 imageVector = Icons.Outlined.DeleteOutline,
                                 contentDescription = "Delete ${model.name}",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = colors.removedInk,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -278,7 +278,7 @@ private fun CompactModelActionControl(
                         Text(
                             text = "Ready",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.studioAccent,
+                            color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -311,7 +311,7 @@ private fun CompactModelActionControl(
                         Text(
                             text = "Active",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.studioAccent,
+                            color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
                             softWrap = false
                         )

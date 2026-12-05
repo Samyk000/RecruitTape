@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.CloudQueue
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PhoneInTalk
@@ -65,6 +66,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -99,6 +101,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -255,81 +258,225 @@ fun RecordScreen(
         )
     }
 
-    // Post-Stop Action Popup: Process Now vs Save to Archive
+    // Post-Stop Action Popup: Save to Archive (Left) vs Process Now (Right) + Top Discard Icon
     val savedMeetingId = telemetry.lastSavedMeetingId
     if (savedMeetingId != null && telemetry.phase == RecordingPhase.IDLE) {
         var titleDraft by remember(savedMeetingId) {
             mutableStateOf(telemetry.lastSavedMeetingTitle)
         }
-        AlertDialog(
-            onDismissRequest = { viewModel.clearSavedPrompt() },
-            title = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "Recording Saved",
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-                    if (telemetry.lastSavedDurationMs > 0L) {
-                        EditorialBadge(
-                            label = "DURATION ${formatDurationClock(telemetry.lastSavedDurationMs)}",
-                            contentColor = RecruitTapeTokens.colors.studioAccent,
-                            containerColor = RecruitTapeTokens.colors.studioAccentContainer,
-                            mono = true
+        var confirmDiscard by remember(savedMeetingId) {
+            mutableStateOf(false)
+        }
+        val colors = RecruitTapeTokens.colors
+        Dialog(onDismissRequest = { viewModel.clearSavedPrompt() }) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(1.dp, colors.hairlineStrong),
+                shadowElevation = 6.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Recording Saved",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            if (telemetry.lastSavedDurationMs > 0L) {
+                                EditorialBadge(
+                                    label = "DURATION ${formatDurationClock(telemetry.lastSavedDurationMs)}",
+                                    contentColor = MaterialTheme.colorScheme.onBackground,
+                                    containerColor = colors.studioAccentContainer,
+                                    mono = true
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { confirmDiscard = !confirmDiscard },
+                            modifier = Modifier
+                                .size(36.dp)
+                                .testTag("post_stop_discard_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = "Discard recording",
+                                tint = colors.removedInk,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    if (confirmDiscard) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = colors.removedContainer,
+                            border = BorderStroke(1.dp, colors.removedInk.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Delete this recording permanently without saving to Meetings?",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { confirmDiscard = false },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(36.dp)
+                                    ) {
+                                        Text(
+                                            text = "Keep",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    Button(
+                                        onClick = {
+                                            viewModel.discardSavedMeeting(savedMeetingId)
+                                            archivedToastMessage = "Recording discarded."
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = colors.removedInk,
+                                            contentColor = MaterialTheme.colorScheme.onError
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(36.dp)
+                                            .testTag("post_stop_confirm_discard_button")
+                                    ) {
+                                        Text(
+                                            text = "Discard",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "Transcribe and separate speakers now, or save to Meetings archive for later.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        OutlinedTextField(
+                            value = titleDraft,
+                            onValueChange = { titleDraft = it },
+                            label = { Text("Meeting name (optional)") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("post_stop_title_input")
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.updateSavedMeetingTitle(savedMeetingId, titleDraft)
+                                    viewModel.clearSavedPrompt()
+                                    archivedToastMessage = "Saved to Meetings archive. You can transcribe it anytime."
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, colors.hairlineStrong),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp)
+                                    .testTag("post_stop_save_archive_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FolderCopy,
+                                    contentDescription = null,
+                                    tint = colors.studioAccent,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = "Save to Archive",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.updateSavedMeetingTitle(savedMeetingId, titleDraft)
+                                    viewModel.clearSavedPrompt()
+                                    onProcessNow(savedMeetingId)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = colors.studioAccentContainer,
+                                    contentColor = MaterialTheme.colorScheme.onBackground
+                                ),
+                                border = BorderStroke(1.4.dp, colors.studioAccent),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp)
+                                    .testTag("post_stop_process_now_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = colors.studioAccent,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = "Process Now",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = "Transcribe and separate speakers right now, or save this recording to your Meetings archive for later.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedTextField(
-                        value = titleDraft,
-                        onValueChange = { titleDraft = it },
-                        label = { Text("Meeting name (optional)") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("post_stop_title_input")
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.updateSavedMeetingTitle(savedMeetingId, titleDraft)
-                        viewModel.clearSavedPrompt()
-                        onProcessNow(savedMeetingId)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RecruitTapeTokens.colors.studioAccent,
-                        contentColor = RecruitTapeTokens.colors.onStudioAccent
-                    ),
-                    modifier = Modifier.testTag("post_stop_process_now_button")
-                ) {
-                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Process Now")
-                }
-            },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = {
-                        viewModel.updateSavedMeetingTitle(savedMeetingId, titleDraft)
-                        viewModel.clearSavedPrompt()
-                        archivedToastMessage = "Saved to Meetings archive. You can transcribe it anytime."
-                    },
-                    modifier = Modifier.testTag("post_stop_save_archive_button")
-                ) {
-                    Icon(Icons.Outlined.FolderCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Save to Archive")
-                }
             }
-        )
+        }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -454,14 +601,18 @@ fun RecordScreen(
                             Text(
                                 text = archivedToastMessage.orEmpty(),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = RecruitTapeTokens.colors.studioAccent,
+                                color = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.weight(1f)
                             )
                             TextButton(onClick = {
                                 archivedToastMessage = null
                                 onOpenArchive()
                             }) {
-                                Text("Open Meetings", color = RecruitTapeTokens.colors.studioAccent)
+                                Text(
+                                    text = "Open Meetings",
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
                             }
                         }
                     }
@@ -478,8 +629,8 @@ fun RecordScreen(
                         // Two-Way Mobile Call & Meeting Capture Mode Switcher
                         val modeColors = SegmentedButtonDefaults.colors(
                             activeContainerColor = RecruitTapeTokens.colors.studioAccentContainer,
-                            activeContentColor = RecruitTapeTokens.colors.studioAccent,
-                            activeBorderColor = RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.55f),
+                            activeContentColor = MaterialTheme.colorScheme.onBackground,
+                            activeBorderColor = RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.65f),
                             inactiveContainerColor = MaterialTheme.colorScheme.surface,
                             inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             inactiveBorderColor = RecruitTapeTokens.colors.hairline
@@ -497,6 +648,11 @@ fun RecordScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.PhoneInTalk,
                                         contentDescription = null,
+                                        tint = if (settings.captureMode == AudioCaptureMode.SPEAKERPHONE_ROOM) {
+                                            RecruitTapeTokens.colors.studioAccent
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
                                         modifier = Modifier.size(16.dp)
                                     )
                                 },
@@ -514,6 +670,11 @@ fun RecordScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.Videocam,
                                         contentDescription = null,
+                                        tint = if (settings.captureMode == AudioCaptureMode.APP_AUDIO_AND_MIC) {
+                                            RecruitTapeTokens.colors.studioAccent
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
                                         modifier = Modifier.size(16.dp)
                                     )
                                 },

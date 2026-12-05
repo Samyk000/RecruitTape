@@ -232,8 +232,8 @@ interface SummaryTemplateDao {
         updatedAt: Long
     )
 
-    @Query("DELETE FROM summary_templates WHERE id = :id AND isBuiltIn = 0")
-    suspend fun deleteCustomTemplate(id: String)
+    @Query("DELETE FROM summary_templates WHERE id = :id")
+    suspend fun deleteTemplate(id: String)
 }
 
 @Dao

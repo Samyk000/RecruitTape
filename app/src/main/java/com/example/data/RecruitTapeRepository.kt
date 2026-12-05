@@ -22,9 +22,11 @@ class RecruitTapeRepository(
         return if (cleaned.isEmpty()) meetings else db.meetingDao().searchMeetings(cleaned)
     }
 
-    suspend fun ensureSummaryTemplatesSeeded() {
+    suspend fun ensureSummaryTemplatesSeeded(dismissedBuiltInIds: Set<String> = emptySet()) {
         db.withTransaction {
             val builtIns = SummaryTemplateSeeder.builtInTemplates()
+                .filterNot { it.id in dismissedBuiltInIds }
+            if (builtIns.isEmpty()) return@withTransaction
             db.summaryTemplateDao().insertAllIfMissing(builtIns)
             builtIns.forEach { tpl ->
                 db.summaryTemplateDao().refreshBuiltInIfOutdated(
@@ -304,6 +306,6 @@ class RecruitTapeRepository(
     override suspend fun saveCustomTemplate(template: SummaryTemplateEntity) =
         db.summaryTemplateDao().upsert(template)
 
-    override suspend fun deleteCustomTemplate(id: String) =
-        db.summaryTemplateDao().deleteCustomTemplate(id)
+    override suspend fun deleteTemplate(id: String) =
+        db.summaryTemplateDao().deleteTemplate(id)
 }

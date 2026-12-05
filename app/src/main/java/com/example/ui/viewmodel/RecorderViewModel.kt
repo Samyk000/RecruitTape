@@ -92,6 +92,13 @@ class RecorderViewModel(
         RecordingStateHolder.clearLastSaved()
     }
 
+    fun discardSavedMeeting(meetingId: Long) {
+        RecordingStateHolder.clearLastSaved()
+        viewModelScope.launch {
+            repository.deleteMeetingWithFiles(meetingId)
+        }
+    }
+
     fun clearCaptureNotice() {
         RecordingStateHolder.clearCaptureNotice()
     }

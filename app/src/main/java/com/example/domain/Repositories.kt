@@ -15,12 +15,14 @@ import com.example.data.MeetingSummaryEntity
 import com.example.data.ReadingTextScale
 import com.example.data.SpeakerEntity
 import com.example.data.SummaryTemplateEntity
+import com.example.data.SummaryTemplateSeeder
 import com.example.data.TranscriptSegmentEntity
 import com.example.data.VadSegmentEntity
 import com.example.engine.DeviceHardwareProfile
 import com.example.engine.OpenRouterModelOption
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import java.util.UUID
 
 interface MeetingArchiveRepository {
     val meetings: Flow<List<MeetingEntity>>
@@ -55,7 +57,7 @@ interface ModelCatalogRepository {
 interface TemplateRepository {
     val summaryTemplates: Flow<List<SummaryTemplateEntity>>
     suspend fun saveCustomTemplate(template: SummaryTemplateEntity)
-    suspend fun deleteCustomTemplate(id: String)
+    suspend fun deleteTemplate(id: String)
 }
 
 interface AppSettingsStore {
@@ -70,6 +72,7 @@ interface AppSettingsStore {
     suspend fun setShowConsentChecklist(show: Boolean)
     suspend fun setOnboardingCompleted(completed: Boolean)
     suspend fun setDefaultSummaryTemplateId(templateId: String)
+    suspend fun markBuiltInTemplateDismissed(templateId: String) {}
     suspend fun setCaptureMode(mode: AudioCaptureMode)
     suspend fun setLiveTranscriptEnabled(enabled: Boolean)
     suspend fun setThemeMode(mode: AppThemeMode)
@@ -158,4 +161,57 @@ interface ByoCatalogGateway {
     fun validateEndpointUrl(rawUrl: String): String
     suspend fun testConnection(baseUrl: String, apiKey: String): Result<String>
     suspend fun fetchOpenRouterModels(apiKey: String? = null): Result<List<OpenRouterModelOption>>
+}
+
+suspend fun TemplateRepository.saveEditedSummaryTemplate(
+    settingsStore: AppSettingsStore,
+    existingTemplates: List<SummaryTemplateEntity>,
+    existingId: String?,
+    title: String,
+    description: String,
+    markdownSections: String
+): String? {
+    val cleanTitle = title.trim()
+    val cleanSections = markdownSections.trim()
+    if (cleanTitle.isEmpty()) return null
+    val cleanId = existingId?.takeIf { it.isNotBlank() }
+    val targetId = cleanId ?: "tpl_custom_${UUID.randomUUID().toString().take(8)}"
+    val existing = cleanId?.let { id -> existingTemplates.firstOrNull { it.id == id } }
+    val defaultDesc = if (cleanSections.isEmpty()) {
+        "Flexible general-purpose summary."
+    } else {
+        "Custom summary template."
+    }
+    saveCustomTemplate(
+        SummaryTemplateEntity(
+            id = targetId,
+            title = cleanTitle,
+            description = description.trim().ifEmpty { defaultDesc },
+            markdownSections = cleanSections,
+            isBuiltIn = existing?.isBuiltIn ?: false,
+            updatedAt = System.currentTimeMillis()
+        )
+    )
+    settingsStore.setDefaultSummaryTemplateId(targetId)
+    return targetId
+}
+
+suspend fun TemplateRepository.deleteSummaryTemplateWithFallback(
+    settingsStore: AppSettingsStore,
+    existingTemplates: List<SummaryTemplateEntity>,
+    currentDefaultTemplateId: String,
+    templateId: String
+) {
+    val target = existingTemplates.firstOrNull { it.id == templateId }
+    val isBuiltInId = target?.isBuiltIn == true ||
+        SummaryTemplateSeeder.builtInTemplates().any { it.id == templateId }
+    if (isBuiltInId) {
+        settingsStore.markBuiltInTemplateDismissed(templateId)
+    }
+    deleteTemplate(templateId)
+    if (currentDefaultTemplateId == templateId) {
+        val fallbackId = existingTemplates.firstOrNull { it.id != templateId }?.id
+            ?: SummaryTemplateSeeder.AUTO_SMART_TEMPLATE_ID
+        settingsStore.setDefaultSummaryTemplateId(fallbackId)
+    }
 }

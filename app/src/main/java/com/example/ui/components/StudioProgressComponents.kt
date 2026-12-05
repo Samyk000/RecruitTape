@@ -634,7 +634,7 @@ fun MorphingDownloadButton(
                             Text(
                                 text = "Active Engine",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = colors.studioAccent
+                                color = MaterialTheme.colorScheme.onBackground
                             )
                         }
                     }
@@ -730,7 +730,7 @@ fun MorphingCopyButton(
                 Text(
                     text = if (isCopied) "Copied!" else idleLabel,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = fg,
+                    color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1
                 )
             }

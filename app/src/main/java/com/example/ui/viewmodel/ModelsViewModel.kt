@@ -22,9 +22,10 @@ import com.example.domain.LocalModelUnloader
 import com.example.domain.ModelCatalogRepository
 import com.example.domain.ModelDownloadGateway
 import com.example.domain.TemplateRepository
+import com.example.domain.deleteSummaryTemplateWithFallback
+import com.example.domain.saveEditedSummaryTemplate
 import com.example.engine.DeviceHardwareProfile
 import com.example.engine.OpenRouterModelOption
-import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -229,54 +230,29 @@ class ModelsViewModel(
         markdownSections: String
     ) {
         val cleanTitle = title.trim()
-        val cleanSections = markdownSections.trim()
         if (cleanTitle.isEmpty()) return
-        val targetId = existingId?.takeIf { it.isNotBlank() }
-            ?: "tpl_custom_${UUID.randomUUID().toString().take(8)}"
-        val defaultDesc = if (cleanSections.isEmpty()) {
-            "Flexible general-purpose summary."
-        } else {
-            "Custom summary template."
-        }
         viewModelScope.launch {
-            templateRepository.saveCustomTemplate(
-                SummaryTemplateEntity(
-                    id = targetId,
-                    title = cleanTitle,
-                    description = description.trim().ifEmpty { defaultDesc },
-                    markdownSections = cleanSections,
-                    isBuiltIn = false,
-                    updatedAt = System.currentTimeMillis()
-                )
-            )
-            settingsRepository.setDefaultSummaryTemplateId(targetId)
+            templateRepository.saveEditedSummaryTemplate(
+                settingsStore = settingsRepository,
+                existingTemplates = summaryTemplates.value,
+                existingId = existingId,
+                title = cleanTitle,
+                description = description,
+                markdownSections = markdownSections
+            ) ?: return@launch
             _feedback.value = ModelsUiFeedback(bannerMessage = "Saved summary template \"$cleanTitle\".")
         }
     }
 
-    fun duplicateTemplate(source: SummaryTemplateEntity) {
-        val copy = SummaryTemplateEntity(
-            id = "tpl_custom_${UUID.randomUUID().toString().take(8)}",
-            title = "${source.title} (Custom)",
-            description = source.description,
-            markdownSections = source.markdownSections,
-            isBuiltIn = false,
-            updatedAt = System.currentTimeMillis()
-        )
+    fun deleteTemplate(templateId: String) {
         viewModelScope.launch {
-            templateRepository.saveCustomTemplate(copy)
-            settingsRepository.setDefaultSummaryTemplateId(copy.id)
-            _feedback.value = ModelsUiFeedback(bannerMessage = "Duplicated \"${source.title}\" as editable template.")
-        }
-    }
-
-    fun deleteCustomTemplate(templateId: String) {
-        viewModelScope.launch {
-            templateRepository.deleteCustomTemplate(templateId)
-            if (settings.value.defaultSummaryTemplateId == templateId) {
-                settingsRepository.setDefaultSummaryTemplateId(SummaryTemplateSeeder.DEFAULT_TEMPLATE_ID)
-            }
-            _feedback.value = ModelsUiFeedback(bannerMessage = "Deleted custom template.")
+            templateRepository.deleteSummaryTemplateWithFallback(
+                settingsStore = settingsRepository,
+                existingTemplates = summaryTemplates.value,
+                currentDefaultTemplateId = settings.value.defaultSummaryTemplateId,
+                templateId = templateId
+            )
+            _feedback.value = ModelsUiFeedback(bannerMessage = "Deleted summary template.")
         }
     }
 

@@ -41,14 +41,19 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.audio.formatFileSize
 import com.example.data.AppSettings
 import com.example.data.InferenceEngineMode
 import com.example.data.LocalModelEntity
+import com.example.data.ModelStatus
 import com.example.engine.DeviceHardwareProfile
+import com.example.engine.ModelFitAdvisor
 import com.example.engine.OpenRouterModelOption
+import com.example.ui.components.ByoProviderPreset
 import com.example.ui.components.ByoSingleLinePresetRow
 import com.example.ui.components.CollapsibleBaseUrlSection
 import com.example.ui.components.CompactModelCard
+import com.example.ui.components.ConfirmDestructiveDialog
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.OpenRouterModelBrowserPanel
 import com.example.ui.components.isOpenRouterBaseUrl
@@ -67,6 +72,46 @@ internal fun LocalModelsTab(
     onSelectModel: (LocalModelEntity) -> Unit,
     onDelete: (LocalModelEntity) -> Unit
 ) {
+    var pendingDeleteModel by remember { mutableStateOf<LocalModelEntity?>(null) }
+
+    pendingDeleteModel?.let { target ->
+        val sizeText = if (target.sizeBytes > 0L) {
+            formatFileSize(target.sizeBytes)
+        } else {
+            ""
+        }
+        val isActiveTarget = (settings.sttMode == InferenceEngineMode.LOCAL_ON_DEVICE && target.id == effectiveVoiceId) ||
+            (settings.llmMode == InferenceEngineMode.LOCAL_ON_DEVICE && target.id == effectiveLlmId)
+        val isPartial = target.status == ModelStatus.PAUSED || target.status == ModelStatus.FAILED
+        val message = buildString {
+            append("Remove \"")
+            append(ModelFitAdvisor.compactCatalogTitle(target))
+            append("\"")
+            if (sizeText.isNotEmpty()) {
+                append(" ($sizeText)")
+            }
+            if (isPartial) {
+                append(" partial download from device storage.")
+            } else {
+                append(" from device storage.")
+            }
+            if (isActiveTarget) {
+                append(" This model is currently active and will be deselected until another is chosen.")
+            }
+        }
+        ConfirmDestructiveDialog(
+            title = "Delete Local Model?",
+            message = message,
+            confirmLabel = "Delete",
+            confirmTestTag = "confirm_delete_model_button",
+            onDismiss = { pendingDeleteModel = null },
+            onConfirm = {
+                pendingDeleteModel = null
+                onDelete(target)
+            }
+        )
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -88,7 +133,7 @@ internal fun LocalModelsTab(
                 onDownload = { onDownload(model) },
                 onPause = { onPause(model.id) },
                 onUseModel = { onSelectModel(model) },
-                onDelete = { onDelete(model) }
+                onDelete = { pendingDeleteModel = model }
             )
         }
 
@@ -109,7 +154,7 @@ internal fun LocalModelsTab(
                 onDownload = { onDownload(model) },
                 onPause = { onPause(model.id) },
                 onUseModel = { onSelectModel(model) },
-                onDelete = { onDelete(model) }
+                onDelete = { pendingDeleteModel = model }
             )
         }
 
@@ -187,6 +232,7 @@ internal fun CloudByoTab(
                 Spacer(Modifier.height(10.dp))
                 ByoSingleLinePresetRow(
                     currentBaseUrl = byoBaseUrl,
+                    presets = remember { ByoProviderPreset.entries.filter { it != ByoProviderPreset.LOCAL } },
                     onSelectPreset = { preset ->
                         byoBaseUrl = preset.llmBaseUrl
                         byoModelId = preset.defaultLlmModel

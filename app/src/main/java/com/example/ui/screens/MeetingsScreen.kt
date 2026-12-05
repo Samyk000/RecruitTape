@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.MicNone
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -43,7 +42,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,6 +65,7 @@ import com.example.audio.formatDurationClock
 import com.example.data.MeetingEntity
 import com.example.data.MeetingProcessingState
 import com.example.ui.components.ArchiveTapeIsoFigure
+import com.example.ui.components.ConfirmDestructiveDialog
 import com.example.ui.components.EditorialBadge
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.EditorialMasthead
@@ -105,26 +104,15 @@ fun MeetingsScreen(
     }
 
     pendingDelete?.let { target ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete Recording?") },
-            text = {
-                Text("This permanently removes \"${target.title}\", its audio, transcript, and saved summary from your phone.")
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteMeeting(target.id)
-                        pendingDelete = null
-                    }
-                ) {
-                    Text("Delete", color = RecruitTapeTokens.colors.removedInk)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text("Cancel")
-                }
+        ConfirmDestructiveDialog(
+            title = "Delete Recording?",
+            message = "Permanently deletes \"${target.title}\", its audio, transcript, and saved summaries.",
+            confirmLabel = "Delete",
+            confirmTestTag = "confirm_delete_meeting_button",
+            onDismiss = { pendingDelete = null },
+            onConfirm = {
+                viewModel.deleteMeeting(target.id)
+                pendingDelete = null
             }
         )
     }
@@ -158,7 +146,7 @@ fun MeetingsScreen(
 
                 val chipColors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = RecruitTapeTokens.colors.studioAccentContainer,
-                    selectedLabelColor = RecruitTapeTokens.colors.studioAccent,
+                    selectedLabelColor = MaterialTheme.colorScheme.onBackground,
                     selectedLeadingIconColor = RecruitTapeTokens.colors.studioAccent,
                     containerColor = MaterialTheme.colorScheme.surface,
                     labelColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -488,7 +476,7 @@ private fun MeetingArchiveCard(
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
                             contentDescription = "Delete meeting",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = RecruitTapeTokens.colors.removedInk,
                             modifier = Modifier.size(20.dp)
                         )
                     }

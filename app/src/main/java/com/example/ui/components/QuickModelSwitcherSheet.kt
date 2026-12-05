@@ -140,7 +140,7 @@ fun QuickModelSwitcherSheet(
                     Text(
                         text = "DOWNLOADED LOCAL MODELS",
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = TelemetryMonoFamily),
-                        color = colors.studioAccent
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = "Quick Switch",
@@ -167,7 +167,7 @@ fun QuickModelSwitcherSheet(
                     Text(
                         text = "Settings",
                         style = MaterialTheme.typography.labelLarge,
-                        color = colors.studioAccent
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                 }
             }
@@ -326,7 +326,7 @@ private fun EmptyLocalModelPrompt(
             Text(
                 text = cta,
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.studioAccent
+                color = MaterialTheme.colorScheme.onBackground
             )
         }
     }
@@ -435,7 +435,7 @@ private fun QuickEngineOptionRow(
                         fontFamily = TelemetryMonoFamily,
                         fontWeight = FontWeight.SemiBold
                     ),
-                    color = if (selected) colors.studioAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                 )
             }
