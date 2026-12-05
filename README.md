@@ -16,7 +16,7 @@
 </p>
 
 <p>
-  <a href="#-releases--downloads"><img src="https://img.shields.io/badge/Release-v2.4-D92D20?style=for-the-badge&logo=android&logoColor=white" alt="Release v2.4" /></a>
+  <a href="#-releases--downloads"><img src="https://img.shields.io/badge/Release-v3.0-D92D20?style=for-the-badge&logo=android&logoColor=white" alt="Release v3.0" /></a>
   <img src="https://img.shields.io/badge/Android-7.0%2B_(API_24)-1F2937?style=for-the-badge&logo=android&logoColor=white" alt="Android 7.0+" />
   <img src="https://img.shields.io/badge/Privacy-100%25_Local--First-047857?style=for-the-badge" alt="100% Local-First" />
   <img src="https://img.shields.io/badge/Open_Source-Contributions_Welcome-4F46E5?style=for-the-badge" alt="Open Source" />
@@ -155,19 +155,18 @@ You are never locked into one provider. Mix a **Local Voice model** with a **Clo
 
 ## 📦 Releases & Downloads
 
-> **Latest Version: `v2.4`** · See full release notes in **[CHANGELOG.md](CHANGELOG.md)**.
+> **Latest Version: `v3.0`** · See full release notes in **[CHANGELOG.md](CHANGELOG.md)**.
 
 ### Installing on Android
-1. Open the **[Releases](../../releases)** page of this repository and download the latest `RecruitTape-v2.4.apk`.
+1. Open the **[Releases](../../releases)** page of this repository and download the latest `RecruitTape-v3.0.apk`.
 2. Tap the downloaded `.apk` on your Android device (allow *"Install unknown apps"* if prompted).
 3. Complete the 3-step onboarding to download one local Voice + LLM model **or** connect your own Cloud BYO provider (including free OpenRouter models).
 
-### Highlights in `v2.4`
-- ☀️ **Light-First Editorial Experience** — Clean Archival Daylight theme by default with full Dark Mode contrast parity.
-- ✨ **Upgraded Onboarding** — Minimal harmonic wave-to-notes and rotating Hiring Manager Q&A animations with full-screen balance and compact, cleanly aligned model cards.
-- 🌐 **Live OpenRouter Model Browser** — Tap **Get Models** in Cloud BYO to search live OpenRouter models or type `free` to filter free models, paired with single-line presets and hidden auto-configured Base URLs.
-- 📊 **Locked-Step Progress Bar** — Cleaner, taller `%`-only progress capsule tightly synchronized with the animated fill.
-- 📝 **Top-Bar Template Editor** — **Cancel** and **Save** stay pinned at the top of the template drawer so closing the keyboard never dismisses your work.
+### Highlights in `v3.0`
+- 📝 **Multi-Template Summaries (Keep or Discard)** — Keep multiple template summaries side-by-side per meeting or replace old ones cleanly, with instant, lag-free template switching.
+- 🔍 **Full-Transcript Search & Storage Optimization** — Search matches spoken words inside transcripts too, and temporary 16 kHz audio cleans up automatically after transcription without breaking **Re-Transcribe**.
+- 🛡️ **Verified Model Downloads & Privacy Hardening** — Pinned SHA-256 verification across all 8 catalog models, free-storage checks before downloads, and local-only backup exclusions (`allowBackup="false"`).
+- 📱 **Compact Cards & Balanced Onboarding** — Unified height-matched model cards across Onboarding and **Settings → Local**, cleaner 1-line model fit badges, 3-tile Phone Hardware card, and updated app icon.
 
 ---
 
@@ -236,7 +235,7 @@ gradle :app:testDebugUnitTest
 
 ### Publishing a GitHub Release
 1. Generate a signed release `.apk` or `.aab` via **Android Studio** (`Build → Generate Signed Bundle / APK`) or your build environment's **Export APK/AAB** menu.
-2. Create a new tag & release on GitHub (e.g., `v2.4`).
+2. Create a new tag & release on GitHub (e.g., `v3.0`).
 3. Copy the matching section from **[CHANGELOG.md](CHANGELOG.md)** into the release description and attach the `.apk` file under **Assets**.
 
 </details>

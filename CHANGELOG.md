@@ -4,6 +4,17 @@ All notable releases of **RecruitTape** are documented here. Copy any version se
 
 ---
 
+## [v3.0] — Multi-Template Summaries, Full-Transcript Search & Polished Mobile UI
+
+### Highlights
+- **Multi-Template Summaries (Keep or Discard)**: Generate and keep side-by-side summaries across different templates for the same meeting—re-running the same template cleanly updates it, while switching templates lets you keep both or replace the previous version.
+- **Instant, Glitch-Free Template Switching**: Eliminated lag and selection snap-back on the Summary tab and fixed template drawer freezes, outside-tap unsaved-edit confirmation, and keyboard-first Back navigation.
+- **Full-Transcript Search & Smart Storage Cleanup**: Search inside spoken transcripts as well as meeting titles, and automatically clean up redundant temp audio after transcription while preserving **Re-Transcribe** on demand.
+- **Model Integrity & Safer Downloads**: Added pre-download free-space checks and pinned SHA-256 verification across all 8 catalog models without requiring login.
+- **Refined Onboarding, Cards & Branding**: Added concise highlights to Onboarding Pages 1–2, unified compact height-matched AI model cards, condensed single-line Good Fit badges, streamlined Settings cards, and updated the app icon & launcher badge.
+
+---
+
 ## [v2.4] — Polish, Light-First Editorial UX & OpenRouter Model Browser
 
 ### Highlights

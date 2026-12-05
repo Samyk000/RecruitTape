@@ -15,7 +15,9 @@
 .cxx
 local.properties
 .env
-debug.keystore
+release-signing.properties
+*.jks
+*.keystore
 .agents/
 *.md
 !README.md
