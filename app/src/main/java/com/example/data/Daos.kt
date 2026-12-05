@@ -238,20 +238,29 @@ interface SummaryTemplateDao {
 
 @Dao
 interface MeetingSummaryDao {
-    @Query("SELECT meetingId FROM meeting_summaries")
+    @Query("SELECT DISTINCT meetingId FROM meeting_summaries")
     fun observeSummarizedMeetingIds(): Flow<List<Long>>
 
     @Query("SELECT * FROM meeting_summaries")
     fun observeAllSummaries(): Flow<List<MeetingSummaryEntity>>
 
-    @Query("SELECT * FROM meeting_summaries WHERE meetingId = :meetingId LIMIT 1")
+    @Query("SELECT * FROM meeting_summaries WHERE meetingId = :meetingId ORDER BY updatedAt DESC LIMIT 1")
     fun observeSummaryForMeeting(meetingId: Long): Flow<MeetingSummaryEntity?>
 
-    @Query("SELECT * FROM meeting_summaries WHERE meetingId = :meetingId LIMIT 1")
+    @Query("SELECT * FROM meeting_summaries WHERE meetingId = :meetingId ORDER BY updatedAt DESC")
+    fun observeSummariesForMeeting(meetingId: Long): Flow<List<MeetingSummaryEntity>>
+
+    @Query("SELECT * FROM meeting_summaries WHERE meetingId = :meetingId ORDER BY updatedAt DESC LIMIT 1")
     suspend fun getSummaryForMeeting(meetingId: Long): MeetingSummaryEntity?
+
+    @Query("SELECT * FROM meeting_summaries WHERE meetingId = :meetingId AND templateId = :templateId LIMIT 1")
+    suspend fun getSummaryForMeetingAndTemplate(meetingId: Long, templateId: String): MeetingSummaryEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSummary(summary: MeetingSummaryEntity)
+
+    @Query("DELETE FROM meeting_summaries WHERE id = :summaryId")
+    suspend fun deleteSummaryById(summaryId: Long)
 
     @Query("DELETE FROM meeting_summaries WHERE meetingId = :meetingId")
     suspend fun deleteForMeeting(meetingId: Long)

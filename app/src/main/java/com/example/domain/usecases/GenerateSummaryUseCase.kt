@@ -10,8 +10,14 @@ class GenerateSummaryUseCase(
     suspend operator fun invoke(
         meetingId: Long,
         templateId: String?,
+        replaceExistingSummaries: Boolean = false,
         onProgress: (SummaryProgressUpdate) -> Unit = {}
-    ): Result<MeetingSummaryEntity> = summaryEngine.generateSummary(meetingId, templateId, onProgress)
+    ): Result<MeetingSummaryEntity> = summaryEngine.generateSummary(
+        meetingId = meetingId,
+        templateId = templateId,
+        replaceExistingSummaries = replaceExistingSummaries,
+        onProgress = onProgress
+    )
 
     fun cancelActive() {
         summaryEngine.cancelActiveGeneration()

@@ -126,6 +126,7 @@ class MeetingSummaryEngine(
     suspend fun generateSummary(
         meetingId: Long,
         templateId: String?,
+        replaceExistingSummaries: Boolean = false,
         onProgress: (SummaryProgressUpdate) -> Unit = {}
     ): Result<MeetingSummaryEntity> = withContext(Dispatchers.IO) {
         cancelRequested.set(false)
@@ -441,9 +442,13 @@ class MeetingSummaryEngine(
                 throw IllegalStateException("The language model returned an empty summary. Try regenerating or switching models.")
             }
 
-            val existing = repository.getSummaryForMeeting(meetingId)
+            val existingForTemplate = if (replaceExistingSummaries) {
+                null
+            } else {
+                repository.getSummaryForMeetingAndTemplate(meetingId, effectiveTemplateId)
+            }
             val entity = MeetingSummaryEntity(
-                id = existing?.id ?: 0L,
+                id = existingForTemplate?.id ?: 0L,
                 meetingId = meetingId,
                 templateId = effectiveTemplateId,
                 templateTitle = effectiveTemplateTitle,
@@ -451,7 +456,7 @@ class MeetingSummaryEngine(
                 modelUsed = modelLabel,
                 updatedAt = System.currentTimeMillis()
             )
-            repository.saveSummary(entity)
+            repository.saveSummary(entity, replaceExistingForMeeting = replaceExistingSummaries)
             settingsRepository.setDefaultSummaryTemplateId(effectiveTemplateId)
             tracker.emit(
                 stage = SummaryStage.COMPLETE,

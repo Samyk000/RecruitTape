@@ -106,8 +106,15 @@ fun MeetingDetailScreen(
             activeTab = MeetingDetailTab.SUMMARY
         }
     }
-    var selectedTemplateId by remember(meeting?.id, defaultTemplateId, detail.summary?.templateId) {
+    var selectedTemplateId by rememberSaveable(meeting?.id) {
         mutableStateOf(detail.summary?.templateId ?: defaultTemplateId)
+    }
+    var hasUserPickedTemplate by rememberSaveable(meeting?.id) { mutableStateOf(false) }
+    LaunchedEffect(meeting?.id, detail.summary?.templateId) {
+        val summaryTplId = detail.summary?.templateId
+        if (!hasUserPickedTemplate && summaryTplId != null) {
+            selectedTemplateId = summaryTplId
+        }
     }
     var showTemplateSheet by remember { mutableStateOf(false) }
     var copyFeedback by remember { mutableStateOf<String?>(null) }
@@ -496,8 +503,11 @@ fun MeetingDetailScreen(
                     copyFeedback = copyFeedback,
                     onDismissCopyFeedback = { copyFeedback = null },
                     onSelectTemplate = { tplId ->
+                        hasUserPickedTemplate = true
                         selectedTemplateId = tplId
-                        viewModel.selectDefaultTemplate(tplId)
+                        detail.summaries.firstOrNull { it.templateId == tplId }?.let { existingForTpl ->
+                            viewModel.selectSavedSummary(existingForTpl.id)
+                        }
                     },
                     onManageTemplates = { showTemplateSheet = true },
                     onApplyModelFit = { rec ->
@@ -506,7 +516,21 @@ fun MeetingDetailScreen(
                             onOpenLocalModelsSettings = onOpenLocalModelsSettings
                         )
                     },
-                    onGenerateSummary = { viewModel.generateSummary(meeting.id, selectedTemplateId) },
+                    onGenerateSummary = { replacePrevious ->
+                        hasUserPickedTemplate = false
+                        viewModel.generateSummary(
+                            meetingId = meeting.id,
+                            templateId = selectedTemplateId,
+                            replaceExistingSummaries = replacePrevious
+                        )
+                    },
+                    onSelectSavedSummary = { summaryId ->
+                        viewModel.selectSavedSummary(summaryId)
+                        detail.summaries.firstOrNull { it.id == summaryId }?.let { picked ->
+                            selectedTemplateId = picked.templateId
+                        }
+                    },
+                    onDeleteSavedSummary = viewModel::deleteSavedSummary,
                     onCancelSummary = viewModel::cancelSummarization,
                     onDismissSummaryError = viewModel::clearSummaryError,
                     onGoTranscribeFirst = {

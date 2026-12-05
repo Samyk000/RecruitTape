@@ -179,6 +179,8 @@ class RecorderViewModelTest {
         override fun observeSpeakers(meetingId: Long): Flow<List<SpeakerEntity>> = flowOf(emptyList())
         override fun observeTranscript(meetingId: Long): Flow<List<TranscriptSegmentEntity>> = flowOf(emptyList())
         override fun observeSummaryForMeeting(meetingId: Long): Flow<MeetingSummaryEntity?> = flowOf(null)
+        override fun observeSummariesForMeeting(meetingId: Long): Flow<List<MeetingSummaryEntity>> = flowOf(emptyList())
+        override suspend fun deleteSummaryById(summaryId: Long) = Unit
         override suspend fun getMeetingById(id: Long): MeetingEntity? = null
         override suspend fun renameMeeting(meetingId: Long, newTitle: String) {
             renamedCalls.add(meetingId to newTitle)

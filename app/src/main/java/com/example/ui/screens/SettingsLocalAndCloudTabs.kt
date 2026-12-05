@@ -1,15 +1,15 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,8 +80,8 @@ internal fun LocalModelsTab(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
             SettingsSectionHeading(
@@ -359,7 +361,6 @@ internal fun CloudByoTab(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ModelCatalogCard(
     model: LocalModelEntity,
@@ -377,155 +378,136 @@ private fun ModelCatalogCard(
     } else {
         0f
     }
+    val colors = RecruitTapeTokens.colors
+    val statusBadge: Triple<String, androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color>? = when {
+        isActiveSelected && isReady -> Triple("ACTIVE", colors.studioAccent, colors.studioAccentContainer)
+        isReady -> Triple("READY", MaterialTheme.colorScheme.onBackground, MaterialTheme.colorScheme.surfaceVariant)
+        compat == ModelCompatibility.HIGH_RAM_WARNING -> Triple("HIGH RAM", colors.modifiedInk, colors.modifiedContainer)
+        compat == ModelCompatibility.RECOMMENDED || model.isRecommended -> Triple("REC", colors.studioAccent, colors.studioAccentContainer)
+        else -> null
+    }
+    val capacityHint = remember(model.id, model.kind, model.name) {
+        ModelFitAdvisor.capacityHintForLocalLlm(model)
+    }
 
-    EditorialCard(
-        borderColor = if (isActiveSelected && isReady) {
-            RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.65f)
-        } else {
-            RecruitTapeTokens.colors.hairline
-        }
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(
+            width = if (isActiveSelected && isReady) 1.25.dp else 1.dp,
+            color = if (isActiveSelected && isReady) {
+                colors.studioAccent.copy(alpha = 0.65f)
+            } else {
+                colors.hairline
+            }
+        ),
+        shadowElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = model.name,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    statusBadge?.let { (label, fg, bg) ->
+                        EditorialBadge(
+                            label = label,
+                            contentColor = fg,
+                            containerColor = bg,
+                            mono = true
+                        )
+                    }
+                }
+                if (isReady || model.status == ModelStatus.PAUSED || model.status == ModelStatus.FAILED) {
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = "Delete model file",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = buildString {
+                    append("${model.family} · ${model.quantization} · ${formatFileSize(model.sizeBytes)} · ≥${model.minRamGb} GB")
+                    if (model.checksumVerified) append(" · Verified")
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Text(
+                text = capacityHint ?: model.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (capacityHint != null) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            if (model.status == ModelStatus.DOWNLOADING || model.status == ModelStatus.PAUSED) {
                 Text(
-                    text = model.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "${model.family} · ${model.quantization} · ${formatFileSize(model.sizeBytes)} · ≥${model.minRamGb} GB RAM",
+                    text = if (model.status == ModelStatus.PAUSED) {
+                        "Paused · ${formatFileSize(model.downloadedBytes)} / ${formatFileSize(model.sizeBytes)}"
+                    } else {
+                        "${formatFileSize(model.downloadedBytes)} / ${formatFileSize(model.sizeBytes)} · Status bar active"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (isReady || model.status == ModelStatus.PAUSED || model.status == ModelStatus.FAILED) {
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "Delete model file",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-        }
 
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = model.description,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        val capacityHint = remember(model.id, model.kind, model.name) {
-            ModelFitAdvisor.capacityHintForLocalLlm(model)
-        }
-        if (capacityHint != null) {
-            Spacer(Modifier.height(6.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Psychology,
-                    contentDescription = null,
-                    tint = RecruitTapeTokens.colors.studioAccent,
-                    modifier = Modifier.size(14.dp)
-                )
+            if (!model.errorMessage.isNullOrBlank()) {
                 Text(
-                    text = capacityHint,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            if (isActiveSelected && isReady) {
-                EditorialBadge(
-                    label = "ACTIVE ENGINE",
-                    contentColor = RecruitTapeTokens.colors.studioAccent,
-                    containerColor = RecruitTapeTokens.colors.studioAccentContainer,
-                    mono = true
-                )
-            } else if (isReady) {
-                EditorialBadge(
-                    label = "READY OFFLINE",
-                    contentColor = MaterialTheme.colorScheme.onBackground,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    mono = true
+                    text = model.errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.removedInk,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            if (model.checksumVerified) {
-                EditorialBadge(
-                    label = "VERIFIED",
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    mono = true
-                )
-            }
-
-            when (compat) {
-                ModelCompatibility.RECOMMENDED -> EditorialBadge(
-                    label = "RECOMMENDED",
-                    contentColor = RecruitTapeTokens.colors.studioAccent,
-                    containerColor = RecruitTapeTokens.colors.studioAccentContainer,
-                    mono = true
-                )
-                ModelCompatibility.HIGH_RAM_WARNING -> EditorialBadge(
-                    label = "HIGH RAM",
-                    contentColor = RecruitTapeTokens.colors.modifiedInk,
-                    containerColor = RecruitTapeTokens.colors.modifiedContainer,
-                    mono = true
-                )
-                else -> {}
-            }
-        }
-
-        if (model.status == ModelStatus.DOWNLOADING || model.status == ModelStatus.PAUSED) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = if (model.status == ModelStatus.PAUSED) {
-                    "Paused · ${formatFileSize(model.downloadedBytes)} / ${formatFileSize(model.sizeBytes)}"
-                } else {
-                    "${formatFileSize(model.downloadedBytes)} / ${formatFileSize(model.sizeBytes)} · Status bar active"
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Spacer(Modifier.height(2.dp))
+            MorphingDownloadButton(
+                modelId = model.id,
+                status = model.status,
+                progress = progress,
+                isActiveSelected = isActiveSelected,
+                onDownload = onDownload,
+                onPause = onPause,
+                onUseModel = onUseModel
             )
         }
-
-        if (!model.errorMessage.isNullOrBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = model.errorMessage,
-                style = MaterialTheme.typography.bodySmall,
-                color = RecruitTapeTokens.colors.removedInk
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-        MorphingDownloadButton(
-            modelId = model.id,
-            status = model.status,
-            progress = progress,
-            isActiveSelected = isActiveSelected,
-            onDownload = onDownload,
-            onPause = onPause,
-            onUseModel = onUseModel
-        )
     }
 }

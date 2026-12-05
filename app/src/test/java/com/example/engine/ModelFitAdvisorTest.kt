@@ -85,4 +85,27 @@ class ModelFitAdvisorTest {
         assertTrue(res.badgeLabel.contains("KEY"))
         assertEquals(qwen4B.id, res.targetLocalModelId)
     }
+
+    @Test
+    fun `shortCloudModelName condenses long provider model ids concisely`() {
+        assertEquals("Qwen3.5", ModelFitAdvisor.shortCloudModelName("qwen/qwen3.5-27b"))
+        assertEquals("Gemma 2", ModelFitAdvisor.shortCloudModelName("google/gemma-2-2b-it:free"))
+        assertEquals("GPT-4o Mini", ModelFitAdvisor.shortCloudModelName("openai/gpt-4o-mini"))
+        assertEquals("Gemini 2.5 Flash", ModelFitAdvisor.shortCloudModelName("google/gemini-2.5-flash"))
+
+        val cloudFit = ModelFitAdvisor.evaluate(
+            durationMs = 4 * 60_000L,
+            transcript = segmentWithWords(450),
+            settings = AppSettings(
+                llmMode = InferenceEngineMode.BYO_ENDPOINT,
+                hasByoApiKey = true,
+                byoModelId = "qwen/qwen3.5-27b"
+            ),
+            allModels = emptyList()
+        )
+        assertNotNull(cloudFit)
+        assertEquals("GOOD FIT · CLOUD", cloudFit!!.badgeLabel)
+        assertTrue(cloudFit.detailMessage.length < 40)
+        assertTrue(!cloudFit.detailMessage.contains("qwen/"))
+    }
 }

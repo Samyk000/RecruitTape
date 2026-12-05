@@ -155,7 +155,7 @@ data class SummaryTemplateEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["meetingId"], unique = true)]
+    indices = [Index(value = ["meetingId", "templateId"], unique = true)]
 )
 data class MeetingSummaryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

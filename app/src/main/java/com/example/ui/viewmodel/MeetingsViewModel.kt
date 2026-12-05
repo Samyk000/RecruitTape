@@ -57,6 +57,7 @@ data class MeetingDetailState(
     val speakers: List<SpeakerEntity> = emptyList(),
     val transcript: List<TranscriptSegmentEntity> = emptyList(),
     val summary: MeetingSummaryEntity? = null,
+    val summaries: List<MeetingSummaryEntity> = emptyList(),
     val modelFit: ModelFitRecommendation? = null,
     val isProcessing: Boolean = false,
     val isLocalProcessing: Boolean = false,
@@ -103,6 +104,8 @@ class MeetingsViewModel(
 
     private val _selectedMeetingId = MutableStateFlow<Long?>(null)
     val selectedMeetingId: StateFlow<Long?> = _selectedMeetingId.asStateFlow()
+
+    private val _activeSummaryId = MutableStateFlow<Long?>(null)
 
     private val _openSummaryTabNonce = MutableStateFlow(0)
     val openSummaryTabNonce: StateFlow<Int> = _openSummaryTabNonce.asStateFlow()
@@ -257,21 +260,30 @@ class MeetingsViewModel(
                 repository.observeVadSegments(id),
                 repository.observeSpeakers(id),
                 repository.observeTranscript(id),
-                repository.observeSummaryForMeeting(id)
-            ) { meeting, vad, speakers, transcript, summary ->
+                repository.observeSummariesForMeeting(id)
+            ) { meeting, vad, speakers, transcript, summaries ->
                 MeetingDetailState(
                     meeting = meeting,
                     vadSegments = vad,
                     speakers = speakers,
                     transcript = transcript,
-                    summary = summary
+                    summary = summaries.firstOrNull(),
+                    summaries = summaries
                 )
             }
-            combine(coreFlow, processingStateFlow, summaryProgressFlow, modelContextFlow) { base, procTriple, sumOverlay, modelCtx ->
+            combine(
+                coreFlow,
+                processingStateFlow,
+                summaryProgressFlow,
+                modelContextFlow,
+                _activeSummaryId
+            ) { base, procTriple, sumOverlay, modelCtx, activeSumId ->
                 val isProc = procTriple.first == id
                 val isSum = sumOverlay.meetingId == id
                 val update = if (isSum) sumOverlay.progress else null
                 val (settings, allModels) = modelCtx
+                val activeSummary = base.summaries.firstOrNull { it.id == activeSumId }
+                    ?: base.summaries.firstOrNull()
                 val modelFit = base.meeting?.let { mtg ->
                     ModelFitAdvisor.evaluate(
                         durationMs = mtg.durationMs,
@@ -281,6 +293,7 @@ class MeetingsViewModel(
                     )
                 }
                 base.copy(
+                    summary = activeSummary,
                     modelFit = modelFit,
                     isProcessing = isProc,
                     isLocalProcessing = isProc && procTriple.third,
@@ -311,7 +324,21 @@ class MeetingsViewModel(
         if (_selectedMeetingId.value != meetingId) {
             playbackController.release()
             _summaryError.value = null
+            _activeSummaryId.value = null
             _selectedMeetingId.value = meetingId
+        }
+    }
+
+    fun selectSavedSummary(summaryId: Long) {
+        _activeSummaryId.value = summaryId
+    }
+
+    fun deleteSavedSummary(summaryId: Long) {
+        viewModelScope.launch {
+            if (_activeSummaryId.value == summaryId) {
+                _activeSummaryId.value = null
+            }
+            repository.deleteSummaryById(summaryId)
         }
     }
 
@@ -392,7 +419,11 @@ class MeetingsViewModel(
         notificationHelper.dismissProgress()
     }
 
-    fun generateSummary(meetingId: Long, templateId: String?) {
+    fun generateSummary(
+        meetingId: Long,
+        templateId: String?,
+        replaceExistingSummaries: Boolean = false
+    ) {
         if (_summarizingMeetingId.value != null) return
         _summaryError.value = null
         _summaryNotice.value = null
@@ -419,7 +450,11 @@ class MeetingsViewModel(
                 force = true
             )
             try {
-                val result = generateSummaryUseCase(meetingId, templateId) { update ->
+                val result = generateSummaryUseCase(
+                    meetingId = meetingId,
+                    templateId = templateId,
+                    replaceExistingSummaries = replaceExistingSummaries
+                ) { update ->
                     if (_summarizingMeetingId.value == meetingId) {
                         _summaryProgressUpdate.value = update
                         val pct = (update.progress * 100f).toInt().coerceIn(1, 99)
@@ -435,6 +470,7 @@ class MeetingsViewModel(
                     }
                 }
                 result.onSuccess { entity ->
+                    _activeSummaryId.value = entity.id
                     notificationHelper.showCompleted(
                         meetingId = meetingId,
                         meetingTitle = meetingTitle,

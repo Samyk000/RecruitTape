@@ -275,11 +275,28 @@ class RecruitTapeRepository(
     override fun observeSummaryForMeeting(meetingId: Long): Flow<MeetingSummaryEntity?> =
         db.meetingSummaryDao().observeSummaryForMeeting(meetingId)
 
+    override fun observeSummariesForMeeting(meetingId: Long): Flow<List<MeetingSummaryEntity>> =
+        db.meetingSummaryDao().observeSummariesForMeeting(meetingId)
+
     suspend fun getSummaryForMeeting(meetingId: Long): MeetingSummaryEntity? =
         db.meetingSummaryDao().getSummaryForMeeting(meetingId)
 
-    suspend fun saveSummary(summary: MeetingSummaryEntity) =
-        db.meetingSummaryDao().upsertSummary(summary)
+    suspend fun getSummaryForMeetingAndTemplate(meetingId: Long, templateId: String): MeetingSummaryEntity? =
+        db.meetingSummaryDao().getSummaryForMeetingAndTemplate(meetingId, templateId)
+
+    suspend fun saveSummary(summary: MeetingSummaryEntity, replaceExistingForMeeting: Boolean = false) {
+        db.withTransaction {
+            if (replaceExistingForMeeting) {
+                db.meetingSummaryDao().deleteForMeeting(summary.meetingId)
+                db.meetingSummaryDao().upsertSummary(summary.copy(id = 0L))
+            } else {
+                db.meetingSummaryDao().upsertSummary(summary)
+            }
+        }
+    }
+
+    override suspend fun deleteSummaryById(summaryId: Long) =
+        db.meetingSummaryDao().deleteSummaryById(summaryId)
 
     suspend fun getTemplateById(id: String): SummaryTemplateEntity? =
         db.summaryTemplateDao().getById(id)

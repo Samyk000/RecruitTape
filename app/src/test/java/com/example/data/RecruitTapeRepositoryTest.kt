@@ -180,7 +180,7 @@ class RecruitTapeRepositoryTest {
 
         val context = ApplicationProvider.getApplicationContext<Context>()
         val migrated = Room.databaseBuilder(context, AppDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
         try {
@@ -193,8 +193,88 @@ class RecruitTapeRepositoryTest {
             )
             assertFalse(cursor.moveToFirst())
             cursor.close()
+
+            // Verify MIGRATION_3_4 allows multiple summaries for distinct templates on the same meeting
+            val repo = RecruitTapeRepository(migrated)
+            repo.saveSummary(
+                MeetingSummaryEntity(
+                    meetingId = 7L,
+                    templateId = SummaryTemplateSeeder.AUTO_SMART_TEMPLATE_ID,
+                    templateTitle = "No Template",
+                    markdownContent = "## Overview\n- Smart",
+                    modelUsed = "test"
+                )
+            )
+            repo.saveSummary(
+                MeetingSummaryEntity(
+                    meetingId = 7L,
+                    templateId = "tpl_interview",
+                    templateTitle = "Interview",
+                    markdownContent = "## Q&A\n- Good",
+                    modelUsed = "test"
+                )
+            )
+            assertEquals(2, repo.observeSummariesForMeeting(7L).first().size)
         } finally {
             migrated.close()
         }
+    }
+
+    @Test
+    fun `multi-summary replaces same template cleanly and honors replaceExistingForMeeting`() = runTest {
+        val meetingId = repository.saveCompletedRecording(
+            meeting = MeetingEntity(
+                title = "Product Review",
+                durationMs = 8_000L,
+                archiveFilePath = "/tmp/pr.m4a",
+                pcm16kFilePath = "/tmp/pr_16k.wav"
+            ),
+            vadSegments = emptyList()
+        )
+
+        repository.saveSummary(
+            MeetingSummaryEntity(
+                meetingId = meetingId,
+                templateId = "tpl_a",
+                templateTitle = "Template A",
+                markdownContent = "First A",
+                modelUsed = "local"
+            )
+        )
+        repository.saveSummary(
+            MeetingSummaryEntity(
+                meetingId = meetingId,
+                templateId = "tpl_b",
+                templateTitle = "Template B",
+                markdownContent = "First B",
+                modelUsed = "local"
+            )
+        )
+        assertEquals(2, repository.observeSummariesForMeeting(meetingId).first().size)
+
+        // Same template replaces matching version only
+        val existingB = requireNotNull(repository.getSummaryForMeetingAndTemplate(meetingId, "tpl_b"))
+        repository.saveSummary(
+            existingB.copy(markdownContent = "Updated B", updatedAt = existingB.updatedAt + 100L),
+            replaceExistingForMeeting = false
+        )
+        val afterSame = repository.observeSummariesForMeeting(meetingId).first()
+        assertEquals(2, afterSame.size)
+        assertEquals("Updated B", afterSame.first { it.templateId == "tpl_b" }.markdownContent)
+
+        // Discarding previous deletes all prior summaries for the meeting
+        repository.saveSummary(
+            MeetingSummaryEntity(
+                meetingId = meetingId,
+                templateId = "tpl_c",
+                templateTitle = "Template C",
+                markdownContent = "Only C",
+                modelUsed = "cloud"
+            ),
+            replaceExistingForMeeting = true
+        )
+        val afterDiscard = repository.observeSummariesForMeeting(meetingId).first()
+        assertEquals(1, afterDiscard.size)
+        assertEquals("tpl_c", afterDiscard.first().templateId)
     }
 }

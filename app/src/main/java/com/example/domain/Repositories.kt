@@ -31,6 +31,8 @@ interface MeetingArchiveRepository {
     fun observeSpeakers(meetingId: Long): Flow<List<SpeakerEntity>>
     fun observeTranscript(meetingId: Long): Flow<List<TranscriptSegmentEntity>>
     fun observeSummaryForMeeting(meetingId: Long): Flow<MeetingSummaryEntity?>
+    fun observeSummariesForMeeting(meetingId: Long): Flow<List<MeetingSummaryEntity>>
+    suspend fun deleteSummaryById(summaryId: Long)
     suspend fun getMeetingById(id: Long): MeetingEntity?
     suspend fun renameMeeting(meetingId: Long, newTitle: String)
     suspend fun renameSpeaker(meetingId: Long, speakerKey: String, displayName: String, roleTag: String)

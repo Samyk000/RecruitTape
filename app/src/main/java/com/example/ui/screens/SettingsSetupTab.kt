@@ -54,8 +54,9 @@ import com.example.data.LocalModelEntity
 import com.example.engine.DeviceHardwareProfile
 import com.example.ui.components.EditorialBadge
 import com.example.ui.components.EditorialCard
-import com.example.ui.components.MonoMetricBlock
 import com.example.ui.theme.RecruitTapeTokens
+import com.example.ui.theme.TelemetryMonoFamily
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -289,63 +290,117 @@ internal fun ActiveSetupTab(
 
         hardware?.let { hw ->
             item {
-                EditorialCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                val colors = RecruitTapeTokens.colors
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, colors.hairline),
+                    shadowElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Memory,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.size(18.dp)
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Memory,
+                                    contentDescription = null,
+                                    tint = colors.studioAccent,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Spacer(Modifier.width(7.dp))
+                                Text(
+                                    text = hw.deviceModel,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = hw.deviceModel,
-                                style = MaterialTheme.typography.titleSmall
+                            EditorialBadge(
+                                label = if (hw.supportsArm64Native) "${hw.primaryAbi.uppercase(Locale.US)} · NATIVE" else "${hw.primaryAbi.uppercase(Locale.US)} · CLOUD",
+                                contentColor = if (hw.supportsArm64Native) colors.studioAccent else colors.modifiedInk,
+                                containerColor = if (hw.supportsArm64Native) colors.studioAccentContainer else colors.modifiedContainer,
+                                mono = true
                             )
                         }
-                        EditorialBadge(
-                            label = if (hw.supportsArm64Native) "NATIVE READY · ${hw.primaryAbi.uppercase()}" else "${hw.primaryAbi.uppercase()} · USE CLOUD",
-                            contentColor = if (hw.supportsArm64Native) {
-                                RecruitTapeTokens.colors.studioAccent
-                            } else {
-                                RecruitTapeTokens.colors.modifiedInk
-                            },
-                            containerColor = if (hw.supportsArm64Native) {
-                                RecruitTapeTokens.colors.studioAccentContainer
-                            } else {
-                                RecruitTapeTokens.colors.modifiedContainer
-                            },
-                            mono = true
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        MonoMetricBlock(
-                            label = "RAM (Avail/Tot)",
-                            value = String.format("%.1f / %.1f GB", hw.availableRamGb, hw.totalRamGb)
-                        )
-                        MonoMetricBlock(
-                            label = "Free Storage",
-                            value = String.format("%.1f GB", hw.freeStorageGb)
-                        )
-                        MonoMetricBlock(
-                            label = "CPU Cores",
-                            value = "${hw.cpuCores}"
-                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            HardwareMetricTile(
+                                label = "RAM (Avail/Tot)",
+                                value = String.format(Locale.US, "%.1f/%.1f GB", hw.availableRamGb, hw.totalRamGb),
+                                modifier = Modifier.weight(1f)
+                            )
+                            HardwareMetricTile(
+                                label = "Free Space",
+                                value = String.format(Locale.US, "%.1f GB", hw.freeStorageGb),
+                                modifier = Modifier.weight(1f)
+                            )
+                            HardwareMetricTile(
+                                label = "CPU",
+                                value = "${hw.cpuCores} cores",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
         }
 
         item { Spacer(Modifier.height(12.dp)) }
+    }
+}
+
+@Composable
+private fun HardwareMetricTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.background,
+        border = BorderStroke(1.dp, RecruitTapeTokens.colors.hairline),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = TelemetryMonoFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

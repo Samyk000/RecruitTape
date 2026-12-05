@@ -3,7 +3,7 @@
 <br />
 
 <!-- Hero Banner -->
-<img src="docs/images/hero-banner.jpg" alt="RecruitTape — Capture to Clarity" width="100%" />
+<img src="docs/images/hero-banner.png" alt="RecallTape — Record. Transcribe. Summarize." width="100%" />
 
 <br /><br />
 
@@ -51,9 +51,9 @@ RecruitTape sits quietly on your phone. Tap record on any intake sync, interview
 ## 📱 See It in Action
 
 <div align="center">
-  <img src="docs/images/app-preview.jpg" alt="RecruitTape App Preview — Recording Studio, Smart Q&A Notes, and AI Engine Setup" width="100%" />
+  <img src="docs/images/app-preview.png" alt="RecruitTape App Preview — Meetings Archive, Studio Recorder & Live Transcript, and Summary Templates" width="100%" />
   <br />
-  <sub><em>Left: Studio Acoustic Recorder · Center: Speaker-Separated Notes & Hiring Manager Q&A · Right: Local & Cloud AI Engine Setup</em></sub>
+  <sub><em>Left: Meetings Archive · Center: Studio Recorder & Live Transcript · Right: Summary Templates</em></sub>
 </div>
 
 ---
@@ -108,7 +108,7 @@ RecruitTape sits quietly on your phone. Tap record on any intake sync, interview
 ## 🔄 How It Works
 
 <div align="center">
-  <img src="docs/images/workflow-diagram.jpg" alt="RecruitTape Workflow — Capture, Speaker Split, Smart Notes, Verified Q&A & Privacy" width="100%" />
+  <img src="docs/images/workflow-diagram.png" alt="RecruitTape Workflow — Record, Transcribe, Choose Template, and Get Structured Notes" width="100%" />
 </div>
 
 <br />

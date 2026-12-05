@@ -91,16 +91,17 @@ object ModelFitAdvisor {
         // Cloud BYO handles every duration tier comfortably
         if (settings.llmMode == InferenceEngineMode.BYO_ENDPOINT) {
             return if (cloudConfigured) {
+                val cloudShort = shortCloudModelName(settings.byoModelId)
                 ModelFitRecommendation(
                     tier = ModelFitTier.OPTIMAL,
                     badgeLabel = "GOOD FIT · CLOUD",
-                    detailMessage = "Cloud (${settings.byoModelId}) handles this $lengthTag transcript with full context."
+                    detailMessage = "$cloudShort · Ideal for $lengthTag"
                 )
             } else {
                 ModelFitRecommendation(
                     tier = ModelFitTier.STRONGLY_RECOMMEND_UPGRADE,
                     badgeLabel = "CLOUD KEY NEEDED",
-                    detailMessage = "Add your Cloud API key in Settings or switch to a downloaded local model.",
+                    detailMessage = "Add Cloud API key in Settings or switch local.",
                     actionLabel = downloadedLlms.maxByOrNull { classifyLocalTier(it).rank }?.let { "Use ${shortModelName(it)}" }
                         ?: "Open Settings",
                     targetLocalModelId = downloadedLlms.maxByOrNull { classifyLocalTier(it).rank }?.id,
@@ -141,20 +142,22 @@ object ModelFitAdvisor {
 
         return when (transcriptSize) {
             TranscriptSize.SHORT -> {
+                val shortName = shortModelName(activeLocal)
                 ModelFitRecommendation(
                     tier = ModelFitTier.OPTIMAL,
-                    badgeLabel = "GOOD FIT · ${shortModelName(activeLocal).uppercase()}",
-                    detailMessage = "${activeLocal.name} handles this $lengthTag transcript accurately."
+                    badgeLabel = "GOOD FIT · ${shortName.uppercase()}",
+                    detailMessage = "$shortName · Ideal for $lengthTag"
                 )
             }
 
             TranscriptSize.MEDIUM -> {
                 when (activeTier) {
                     LocalSizeTier.LARGE_4B, LocalSizeTier.MEDIUM_3B -> {
+                        val shortName = shortModelName(activeLocal)
                         ModelFitRecommendation(
                             tier = ModelFitTier.OPTIMAL,
-                            badgeLabel = "GOOD FIT · ${shortModelName(activeLocal).uppercase()}",
-                            detailMessage = "${activeLocal.name} is well suited for this $lengthTag transcript."
+                            badgeLabel = "GOOD FIT · ${shortName.uppercase()}",
+                            detailMessage = "$shortName · Fits $lengthTag cleanly"
                         )
                     }
                     LocalSizeTier.SMALL_2B -> {
@@ -163,23 +166,23 @@ object ModelFitAdvisor {
                             upgradeTarget != null -> ModelFitRecommendation(
                                 tier = ModelFitTier.RECOMMEND_UPGRADE,
                                 badgeLabel = "3B–4B ADVISED",
-                                detailMessage = "Small 2B models can miss details on $lengthTag transcripts. Switch to ${upgradeTarget.name} for stronger accuracy.",
-                                actionLabel = "Switch to ${shortModelName(upgradeTarget)}",
+                                detailMessage = "Switch to ${shortModelName(upgradeTarget)} for stronger detail on $lengthTag.",
+                                actionLabel = "Use ${shortModelName(upgradeTarget)}",
                                 targetLocalModelId = upgradeTarget.id,
                                 targetLocalModelName = upgradeTarget.name
                             )
                             cloudConfigured -> ModelFitRecommendation(
                                 tier = ModelFitTier.RECOMMEND_UPGRADE,
                                 badgeLabel = "CLOUD ADVISED",
-                                detailMessage = "Small 2B models can miss details on $lengthTag transcripts. Cloud BYO preserves full accuracy.",
-                                actionLabel = "Switch to Cloud",
+                                detailMessage = "Cloud keeps full detail for $lengthTag.",
+                                actionLabel = "Use Cloud",
                                 switchToCloud = true
                             )
                             else -> ModelFitRecommendation(
                                 tier = ModelFitTier.RECOMMEND_UPGRADE,
                                 badgeLabel = "3B–4B ADVISED",
-                                detailMessage = "Small 2B models can miss details on $lengthTag transcripts. Download a 3B–4B model for cleaner summaries.",
-                                actionLabel = "Get 3B / 4B Model",
+                                detailMessage = "3B–4B model advised for $lengthTag.",
+                                actionLabel = "Get 3B / 4B",
                                 openLocalModelsSettings = true
                             )
                         }
@@ -193,54 +196,53 @@ object ModelFitAdvisor {
                         if (durationMin > 40.0 || wordCount > 7_000) {
                             ModelFitRecommendation(
                                 tier = if (cloudConfigured) ModelFitTier.RECOMMEND_UPGRADE else ModelFitTier.OPTIMAL,
-                                badgeLabel = if (cloudConfigured) "CLOUD RECOMMENDED" else "LONG CALL · 4B LOCAL",
+                                badgeLabel = if (cloudConfigured) "CLOUD RECOMMENDED" else "GOOD FIT · 4B LOCAL",
                                 detailMessage = if (cloudConfigured) {
-                                    "For very long $lengthTag transcripts, Cloud BYO keeps the full context in one pass."
+                                    "Cloud handles $lengthTag in one pass."
                                 } else {
-                                    "${activeLocal.name} is your strongest local model and will condense this $lengthTag transcript in parts."
+                                    "${shortModelName(activeLocal)} · Handles $lengthTag in parts"
                                 },
-                                actionLabel = if (cloudConfigured) "Switch to Cloud" else null,
+                                actionLabel = if (cloudConfigured) "Use Cloud" else null,
                                 switchToCloud = cloudConfigured
                             )
                         } else {
                             ModelFitRecommendation(
                                 tier = ModelFitTier.OPTIMAL,
                                 badgeLabel = "GOOD FIT · 4B LOCAL",
-                                detailMessage = "${activeLocal.name} is well equipped for this $lengthTag transcript."
+                                detailMessage = "${shortModelName(activeLocal)} · Equipped for $lengthTag"
                             )
                         }
                     }
                     LocalSizeTier.MEDIUM_3B, LocalSizeTier.SMALL_2B -> {
-                        val sizeNote = "Small ${activeTier.label} models struggle to keep full accuracy on $lengthTag transcripts."
                         when {
                             cloudConfigured -> ModelFitRecommendation(
                                 tier = ModelFitTier.STRONGLY_RECOMMEND_UPGRADE,
-                                badgeLabel = "LONG CALL · CLOUD ADVISED",
-                                detailMessage = "$sizeNote Switch to Cloud BYO for complete context.",
-                                actionLabel = "Switch to Cloud",
+                                badgeLabel = "LONG CALL · CLOUD",
+                                detailMessage = "Switch to Cloud for complete $lengthTag context.",
+                                actionLabel = "Use Cloud",
                                 switchToCloud = true
                             )
                             best4B != null -> ModelFitRecommendation(
                                 tier = ModelFitTier.STRONGLY_RECOMMEND_UPGRADE,
-                                badgeLabel = "LONG CALL · 4B ADVISED",
-                                detailMessage = "$sizeNote Switch to ${best4B.name} for far better accuracy.",
-                                actionLabel = "Switch to ${shortModelName(best4B)}",
+                                badgeLabel = "LONG CALL · 4B",
+                                detailMessage = "Switch to ${shortModelName(best4B)} for $lengthTag.",
+                                actionLabel = "Use ${shortModelName(best4B)}",
                                 targetLocalModelId = best4B.id,
                                 targetLocalModelName = best4B.name
                             )
                             activeTier == LocalSizeTier.SMALL_2B && best3B != null -> ModelFitRecommendation(
                                 tier = ModelFitTier.STRONGLY_RECOMMEND_UPGRADE,
-                                badgeLabel = "LONG CALL · LARGER MODEL",
-                                detailMessage = "$sizeNote Switch to ${best3B.name} or get Qwen 3.5 4B.",
-                                actionLabel = "Switch to ${shortModelName(best3B)}",
+                                badgeLabel = "LARGER MODEL",
+                                detailMessage = "Switch to ${shortModelName(best3B)} for $lengthTag.",
+                                actionLabel = "Use ${shortModelName(best3B)}",
                                 targetLocalModelId = best3B.id,
                                 targetLocalModelName = best3B.name
                             )
                             else -> ModelFitRecommendation(
                                 tier = ModelFitTier.STRONGLY_RECOMMEND_UPGRADE,
-                                badgeLabel = "LONG CALL · 4B OR CLOUD",
-                                detailMessage = "$sizeNote Download Qwen 3.5 4B or configure Cloud BYO for reliable results.",
-                                actionLabel = "Get 4B Model",
+                                badgeLabel = "4B OR CLOUD",
+                                detailMessage = "Get Qwen 4B or Cloud for $lengthTag.",
+                                actionLabel = "Get 4B",
                                 openLocalModelsSettings = true
                             )
                         }
@@ -271,9 +273,44 @@ object ModelFitAdvisor {
         else -> model.name.removeSuffix(" Instruct").trim()
     }
 
+    internal fun shortCloudModelName(rawModelId: String): String {
+        val afterSlash = rawModelId.trim().substringAfterLast('/')
+        val base = afterSlash.substringBefore(':').trim()
+        if (base.isEmpty()) return "Cloud AI"
+
+        val lower = base.lowercase()
+        val cleaned = base
+            .replace(Regex("(?i)(-(instruct|it|chat|preview|latest|hf|turbo|gguf))+$"), "")
+            .replace(Regex("(?i)-(fp16|fp8|q4_k_m|q4_0|int8)$"), "")
+        val parts = cleaned.split('-', '_').filter { it.isNotBlank() }
+        val compact = when {
+            lower.startsWith("gpt-4o") -> if (lower.contains("mini")) "GPT-4o Mini" else "GPT-4o"
+            lower.startsWith("gpt-4.1") -> parts.take(3).joinToString(" ").uppercaseFirstWord("GPT")
+            lower.startsWith("gpt-") -> parts.take(2).joinToString("-").uppercaseFirstWord("GPT")
+            lower.startsWith("gemini-") -> parts.take(3).joinToString(" ") { capToken(it) }
+            lower.startsWith("claude-") -> parts.take(2).joinToString(" ") { capToken(it) }
+            lower.startsWith("deepseek-") -> parts.take(2).joinToString(" ") { capToken(it) }
+            else -> parts
+                .filterNot { it.matches(Regex("^\\d+[bBmM]$")) }
+                .take(2)
+                .joinToString(" ") { capToken(it) }
+                .ifBlank { parts.take(2).joinToString(" ") { capToken(it) } }
+        }
+        return compact.take(22).trim().ifBlank { "Cloud AI" }
+    }
+
+    private fun capToken(token: String): String {
+        val t = token.trim()
+        if (t.isEmpty()) return ""
+        return if (t.first().isLetter()) t.replaceFirstChar { it.uppercase() } else t
+    }
+
+    private fun String.uppercaseFirstWord(prefix: String): String =
+        replaceFirst(Regex("(?i)^${Regex.escape(prefix)}"), prefix)
+
     private fun formatLengthTag(durationMs: Long, wordCount: Int): String {
         val mins = (durationMs / 60_000.0).roundToInt()
         val durLabel = if (mins >= 1) "${mins}m" else "<1m"
-        return "$durLabel · $wordCount words"
+        return "$durLabel · ${wordCount}w"
     }
 }
