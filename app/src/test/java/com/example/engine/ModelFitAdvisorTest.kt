@@ -108,4 +108,37 @@ class ModelFitAdvisorTest {
         assertTrue(cloudFit.detailMessage.length < 40)
         assertTrue(!cloudFit.detailMessage.contains("qwen/"))
     }
+
+    @Test
+    fun `compactCatalogTitle and subtitle format voice, llm, and custom models concisely`() {
+        val parakeet = LocalModelEntity(
+            id = "parakeet-tdt-0.6b-v3-int8",
+            kind = ModelKind.PARAKEET_ONNX,
+            name = "Parakeet TDT 0.6B",
+            family = "NVIDIA Parakeet ONNX",
+            quantization = "INT8",
+            sizeBytes = 487_211_443L,
+            downloadUrl = "https://example.com/parakeet.tar.bz2",
+            minRamGb = 4
+        )
+        assertEquals("NVIDIA Parakeet ONNX (464.6 MB)", ModelFitAdvisor.compactCatalogTitle(parakeet))
+        assertTrue(ModelFitAdvisor.compactCatalogSubtitle(parakeet).contains("≥4 GB RAM"))
+
+        assertEquals("Qwen 3.5 4B (2.55 GB)", ModelFitAdvisor.compactCatalogTitle(qwen4B))
+        assertTrue(ModelFitAdvisor.compactCatalogSubtitle(qwen4B).contains("~40 min"))
+
+        val custom = LocalModelEntity(
+            id = "custom_phi",
+            kind = ModelKind.LLM_GGUF,
+            name = "Phi-4 Mini Instruct",
+            family = "Custom GGUF",
+            quantization = "Q4",
+            sizeBytes = 1_073_741_824L,
+            downloadUrl = "file:///custom.gguf",
+            description = "Compact model (~1.00 GB) imported locally.",
+            minRamGb = 6
+        )
+        assertEquals("Phi-4 Mini (1.00 GB)", ModelFitAdvisor.compactCatalogTitle(custom))
+        assertEquals("Compact model imported locally.", ModelFitAdvisor.compactCatalogSubtitle(custom))
+    }
 }

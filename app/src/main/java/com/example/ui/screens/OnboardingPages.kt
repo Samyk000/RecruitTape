@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,11 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Lock
@@ -33,29 +34,22 @@ import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Transcribe
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.audio.formatFileSize
 import com.example.data.LocalModelEntity
-import com.example.data.ModelStatus
 import com.example.ui.components.AnimatedHiringQaPrivacyScene
 import com.example.ui.components.AnimatedWaveToNotesScene
+import com.example.ui.components.CompactModelCard
 import com.example.ui.components.EditorialBadge
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.InlineStatusBanner
@@ -114,7 +108,16 @@ internal fun OnboardingUseCasePage(isPageVisible: Boolean) {
                     title = "Automatic Speaker Separation",
                     subtitle = "Distinguishes multiple voices cleanly with tap-to-rename speaker badges across your notes."
                 )
+                CompactHighlightRow(
+                    icon = Icons.Outlined.BookmarkBorder,
+                    title = "Bookmarks, Search & Flexible Storage",
+                    subtitle = "Pin key moments live, archive cleanly in M4A or WAV, and search every spoken word later."
+                )
             }
+
+            OnboardingBottomPillStrip(
+                labels = listOf("Zero Call Bots", "Lock-Screen Safe", "Re-Transcribe Anytime")
+            )
         }
     }
 }
@@ -172,7 +175,37 @@ internal fun OnboardingAudiencePage(isPageVisible: Boolean) {
                     title = "100% Local-First Privacy",
                     subtitle = "Runs offline with on-device models, or connects optionally to your own cloud API in Settings."
                 )
+                CompactHighlightRow(
+                    icon = Icons.Outlined.Description,
+                    title = "Multi-Template Notes & Export",
+                    subtitle = "Keep multiple template summaries per meeting and share clean Markdown with one tap."
+                )
             }
+
+            OnboardingBottomPillStrip(
+                labels = listOf("Offline Local AI", "Optional Cloud BYO", "SHA-256 Verified")
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OnboardingBottomPillStrip(labels: List<String>) {
+    FlowRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        labels.forEach { label ->
+            EditorialBadge(
+                label = label.uppercase(),
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                mono = true
+            )
         }
     }
 }
@@ -328,7 +361,7 @@ internal fun OnboardingModelsPage(
             )
         }
         items(voiceModels, key = { it.id }) { model ->
-            OnboardingModelCard(
+            CompactModelCard(
                 model = model,
                 onDownload = { onDownload(model) },
                 onPause = { onPause(model.id) }
@@ -350,7 +383,7 @@ internal fun OnboardingModelsPage(
             )
         }
         items(llmModels, key = { it.id }) { model ->
-            OnboardingModelCard(
+            CompactModelCard(
                 model = model,
                 onDownload = { onDownload(model) },
                 onPause = { onPause(model.id) }
@@ -450,220 +483,5 @@ private fun ChecklistStepRow(
             containerColor = if (done) RecruitTapeTokens.colors.studioAccentContainer else MaterialTheme.colorScheme.surfaceVariant,
             mono = true
         )
-    }
-}
-
-@Composable
-private fun OnboardingModelCard(
-    model: LocalModelEntity,
-    onDownload: () -> Unit,
-    onPause: () -> Unit
-) {
-    val isReady = model.status == ModelStatus.READY || model.status == ModelStatus.LOADED
-    val progress = if (model.sizeBytes > 0L) {
-        (model.downloadedBytes.toFloat() / model.sizeBytes.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val colors = RecruitTapeTokens.colors
-
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (isReady) colors.studioAccent.copy(alpha = 0.48f) else colors.hairline
-        ),
-        shadowElevation = 0.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            // Compact aligned main row: model title + metadata on left, centered action button on right
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = model.name,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (model.isRecommended) {
-                            EditorialBadge(
-                                label = "REC",
-                                contentColor = colors.studioAccent,
-                                containerColor = colors.studioAccentContainer,
-                                mono = true
-                            )
-                        }
-                    }
-                    Text(
-                        text = "${model.family} · ${model.quantization} · ${formatFileSize(model.sizeBytes)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                // Vertically centered, compact, aligned right-side action control
-                Box(contentAlignment = Alignment.Center) {
-                    when {
-                        isReady -> {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = colors.studioAccentContainer,
-                                border = BorderStroke(1.dp, colors.studioAccent.copy(alpha = 0.38f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = "Downloaded",
-                                        tint = colors.studioAccent,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Text(
-                                        text = "Ready",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = colors.studioAccent
-                                    )
-                                }
-                            }
-                        }
-
-                        model.status == ModelStatus.NOT_DOWNLOADED || model.status == ModelStatus.FAILED -> {
-                            Button(
-                                onClick = onDownload,
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .height(40.dp)
-                                    .testTag("onboarding_download_${model.id}")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CloudDownload,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(5.dp))
-                                Text(
-                                    text = if (model.status == ModelStatus.FAILED) "Retry" else "Get",
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            }
-                        }
-
-                        model.status == ModelStatus.DOWNLOADING -> {
-                            OutlinedButton(
-                                onClick = onPause,
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .height(40.dp)
-                                    .testTag("onboarding_pause_${model.id}")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Pause,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text("Pause", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-
-                        model.status == ModelStatus.PAUSED -> {
-                            Button(
-                                onClick = onDownload,
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .height(40.dp)
-                                    .testTag("onboarding_resume_${model.id}")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text("Resume", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-
-                        model.status == ModelStatus.VERIFYING -> {
-                            OutlinedButton(
-                                onClick = {},
-                                enabled = false,
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                modifier = Modifier.height(40.dp)
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(6.dp))
-                                Text("Verifying", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                    }
-                }
-            }
-
-            Text(
-                text = model.description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            if (model.status == ModelStatus.DOWNLOADING || model.status == ModelStatus.PAUSED || model.status == ModelStatus.VERIFYING) {
-                LinearProgressIndicator(
-                    progress = { if (model.status == ModelStatus.VERIFYING) 1f else progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                )
-                Text(
-                    text = when (model.status) {
-                        ModelStatus.VERIFYING -> "Verifying & preparing model files…"
-                        ModelStatus.PAUSED -> "Paused · ${formatFileSize(model.downloadedBytes)} / ${formatFileSize(model.sizeBytes)}"
-                        else -> "${(progress * 100).toInt()}% · ${formatFileSize(model.downloadedBytes)} / ${formatFileSize(model.sizeBytes)}"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            if (!model.errorMessage.isNullOrBlank()) {
-                Text(
-                    text = model.errorMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.removedInk
-                )
-            }
-        }
     }
 }

@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,13 +8,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.RecordVoiceOver
@@ -29,7 +26,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,26 +37,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.audio.formatFileSize
 import com.example.data.AppSettings
 import com.example.data.InferenceEngineMode
 import com.example.data.LocalModelEntity
-import com.example.data.ModelStatus
 import com.example.engine.DeviceHardwareProfile
-import com.example.engine.HardwareInspector
-import com.example.engine.ModelCompatibility
-import com.example.engine.ModelFitAdvisor
 import com.example.engine.OpenRouterModelOption
 import com.example.ui.components.ByoSingleLinePresetRow
 import com.example.ui.components.CollapsibleBaseUrlSection
-import com.example.ui.components.EditorialBadge
+import com.example.ui.components.CompactModelCard
 import com.example.ui.components.EditorialCard
-import com.example.ui.components.MorphingDownloadButton
 import com.example.ui.components.OpenRouterModelBrowserPanel
 import com.example.ui.components.isOpenRouterBaseUrl
 import com.example.ui.theme.RecruitTapeTokens
@@ -92,10 +81,10 @@ internal fun LocalModelsTab(
         }
         items(voiceModels, key = { it.id }) { model ->
             val isActive = settings.sttMode == InferenceEngineMode.LOCAL_ON_DEVICE && model.id == effectiveVoiceId
-            ModelCatalogCard(
+            CompactModelCard(
                 model = model,
-                isActiveSelected = isActive,
                 hardware = hardware,
+                isActiveSelected = isActive,
                 onDownload = { onDownload(model) },
                 onPause = { onPause(model.id) },
                 onUseModel = { onSelectModel(model) },
@@ -113,10 +102,10 @@ internal fun LocalModelsTab(
         }
         items(llmModels, key = { it.id }) { model ->
             val isActive = settings.llmMode == InferenceEngineMode.LOCAL_ON_DEVICE && model.id == effectiveLlmId
-            ModelCatalogCard(
+            CompactModelCard(
                 model = model,
-                isActiveSelected = isActive,
                 hardware = hardware,
+                isActiveSelected = isActive,
                 onDownload = { onDownload(model) },
                 onPause = { onPause(model.id) },
                 onUseModel = { onSelectModel(model) },
@@ -358,156 +347,5 @@ internal fun CloudByoTab(
         }
 
         item { Spacer(Modifier.height(16.dp)) }
-    }
-}
-
-@Composable
-private fun ModelCatalogCard(
-    model: LocalModelEntity,
-    isActiveSelected: Boolean,
-    hardware: DeviceHardwareProfile?,
-    onDownload: () -> Unit,
-    onPause: () -> Unit,
-    onUseModel: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val compat = hardware?.let { HardwareInspector.evaluateModel(model, it) }
-    val isReady = model.status == ModelStatus.READY || model.status == ModelStatus.LOADED
-    val progress = if (model.sizeBytes > 0) {
-        (model.downloadedBytes.toFloat() / model.sizeBytes.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val colors = RecruitTapeTokens.colors
-    val statusBadge: Triple<String, androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color>? = when {
-        isActiveSelected && isReady -> Triple("ACTIVE", colors.studioAccent, colors.studioAccentContainer)
-        isReady -> Triple("READY", MaterialTheme.colorScheme.onBackground, MaterialTheme.colorScheme.surfaceVariant)
-        compat == ModelCompatibility.HIGH_RAM_WARNING -> Triple("HIGH RAM", colors.modifiedInk, colors.modifiedContainer)
-        compat == ModelCompatibility.RECOMMENDED || model.isRecommended -> Triple("REC", colors.studioAccent, colors.studioAccentContainer)
-        else -> null
-    }
-    val capacityHint = remember(model.id, model.kind, model.name) {
-        ModelFitAdvisor.capacityHintForLocalLlm(model)
-    }
-
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(
-            width = if (isActiveSelected && isReady) 1.25.dp else 1.dp,
-            color = if (isActiveSelected && isReady) {
-                colors.studioAccent.copy(alpha = 0.65f)
-            } else {
-                colors.hairline
-            }
-        ),
-        shadowElevation = 0.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = model.name,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    statusBadge?.let { (label, fg, bg) ->
-                        EditorialBadge(
-                            label = label,
-                            contentColor = fg,
-                            containerColor = bg,
-                            mono = true
-                        )
-                    }
-                }
-                if (isReady || model.status == ModelStatus.PAUSED || model.status == ModelStatus.FAILED) {
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = "Delete model file",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = buildString {
-                    append("${model.family} · ${model.quantization} · ${formatFileSize(model.sizeBytes)} · ≥${model.minRamGb} GB")
-                    if (model.checksumVerified) append(" · Verified")
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Text(
-                text = capacityHint ?: model.description,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (capacityHint != null) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            if (model.status == ModelStatus.DOWNLOADING || model.status == ModelStatus.PAUSED) {
-                Text(
-                    text = if (model.status == ModelStatus.PAUSED) {
-                        "Paused · ${formatFileSize(model.downloadedBytes)} / ${formatFileSize(model.sizeBytes)}"
-                    } else {
-                        "${formatFileSize(model.downloadedBytes)} / ${formatFileSize(model.sizeBytes)} · Status bar active"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            if (!model.errorMessage.isNullOrBlank()) {
-                Text(
-                    text = model.errorMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.removedInk,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(Modifier.height(2.dp))
-            MorphingDownloadButton(
-                modelId = model.id,
-                status = model.status,
-                progress = progress,
-                isActiveSelected = isActiveSelected,
-                onDownload = onDownload,
-                onPause = onPause,
-                onUseModel = onUseModel
-            )
-        }
     }
 }

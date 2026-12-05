@@ -83,6 +83,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -347,7 +348,7 @@ fun RecordScreen(
                             .size(40.dp)
                             .testTag("record_header_app_icon"),
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = Color(0xFFF8F7FA),
                         border = BorderStroke(
                             width = 1.dp,
                             color = RecruitTapeTokens.colors.hairline
@@ -357,8 +358,10 @@ fun RecordScreen(
                         Image(
                             painter = painterResource(id = R.drawable.ic_recruittape_app_icon),
                             contentDescription = "RecruitTape app icon",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(3.dp)
                         )
                     }
                 },

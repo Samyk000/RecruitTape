@@ -1,6 +1,7 @@
 package com.example.engine
 
 import androidx.compose.runtime.Immutable
+import com.example.audio.formatFileSize
 import com.example.data.AppSettings
 import com.example.data.InferenceEngineMode
 import com.example.data.LocalModelEntity
@@ -307,6 +308,37 @@ object ModelFitAdvisor {
 
     private fun String.uppercaseFirstWord(prefix: String): String =
         replaceFirst(Regex("(?i)^${Regex.escape(prefix)}"), prefix)
+
+    fun compactCatalogTitle(model: LocalModelEntity): String {
+        val sizeText = formatFileSize(model.sizeBytes)
+        val baseTitle = when (model.id) {
+            "parakeet-tdt-0.6b-v3-int8" -> "NVIDIA Parakeet ONNX"
+            "whisper-base" -> "Whisper Base"
+            "whisper-small" -> "Whisper Small"
+            "whisper-medium" -> "Whisper Medium"
+            "gemma-2-2b-q4" -> "Gemma 2 2B"
+            "llama-3.2-3b-q4" -> "Llama 3.2 3B"
+            "qwen2.5-3b-q4" -> "Qwen 2.5 3B"
+            "qwen3.5-4b-q4" -> "Qwen 3.5 4B"
+            else -> model.name.removeSuffix(" Instruct").trim().ifBlank { model.name }
+        }
+        return "$baseTitle ($sizeText)"
+    }
+
+    fun compactCatalogSubtitle(model: LocalModelEntity): String = when (model.id) {
+        "parakeet-tdt-0.6b-v3-int8" -> "Fast auto-punctuated offline speech · ≥4 GB RAM"
+        "whisper-base" -> "Lightweight fast offline speech · ≥4 GB RAM"
+        "whisper-small" -> "Strong accents & technical terms · ≥6 GB RAM"
+        "whisper-medium" -> "Maximum local speech fidelity · ≥8 GB RAM"
+        "gemma-2-2b-q4" -> "Short calls (< 10 min) · Quick notes · ≥6 GB RAM"
+        "llama-3.2-3b-q4" -> "Short & medium calls (~25 min) · ≥8 GB RAM"
+        "qwen2.5-3b-q4" -> "Structured notes up to ~25 min · ≥8 GB RAM"
+        "qwen3.5-4b-q4" -> "Best local fit for long calls (~40 min) · ≥8 GB RAM"
+        else -> model.description
+            .replace(Regex("\\s*\\(~[^)]+\\)"), "")
+            .trim()
+            .ifBlank { "${model.family} · ≥${model.minRamGb} GB RAM" }
+    }
 
     private fun formatLengthTag(durationMs: Long, wordCount: Int): String {
         val mins = (durationMs / 60_000.0).roundToInt()
