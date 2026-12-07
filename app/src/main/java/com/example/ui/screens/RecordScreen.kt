@@ -495,21 +495,25 @@ fun RecordScreen(
                         modifier = Modifier
                             .size(40.dp)
                             .testTag("record_header_app_icon"),
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFF8F7FA),
+                        shape = CircleShape,
+                        color = if (uiPrefs.isDarkTheme) Color(0xFF18191D) else Color(0xFFFAF5F2),
                         border = BorderStroke(
                             width = 1.dp,
-                            color = RecruitTapeTokens.colors.hairline
+                            color = RecruitTapeTokens.colors.hairlineStrong
                         ),
                         shadowElevation = 0.dp
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.ic_recruittape_app_icon),
+                            painter = painterResource(
+                                id = if (uiPrefs.isDarkTheme) {
+                                    R.drawable.ic_recruittape_app_icon_dark
+                                } else {
+                                    R.drawable.ic_recruittape_app_icon_light
+                                }
+                            ),
                             contentDescription = "RecruitTape app icon",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(3.dp)
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 },

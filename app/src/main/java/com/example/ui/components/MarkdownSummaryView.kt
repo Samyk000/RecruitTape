@@ -87,7 +87,8 @@ fun MarkdownSummaryView(
                     Text(
                         text = remember(block.text, accentColor, accentContainer, codeContainer, primaryInk, handleTimestampTap != null) {
                             renderInlineMarkdown(
-                                text = block.text,
+                                text = cleanDisplayLine(block.text),
+                                primaryInk = primaryInk,
                                 accentColor = accentColor,
                                 accentContainer = accentContainer,
                                 codeContainer = codeContainer,
@@ -117,9 +118,10 @@ fun MarkdownSummaryView(
                                 .background(accentColor)
                         )
                         Text(
-                            text = remember(block.text, accentColor, accentContainer, codeContainer, handleTimestampTap != null) {
+                            text = remember(block.text, accentColor, accentContainer, codeContainer, primaryInk, handleTimestampTap != null) {
                                 renderInlineMarkdown(
-                                    text = block.text,
+                                    text = cleanDisplayLine(block.text),
+                                    primaryInk = primaryInk,
                                     accentColor = accentColor,
                                     accentContainer = accentContainer,
                                     codeContainer = codeContainer,
@@ -137,7 +139,7 @@ fun MarkdownSummaryView(
                     Text(
                         text = remember(block.text, accentColor, accentContainer, codeContainer, handleTimestampTap != null) {
                             renderInlineMarkdown(
-                                text = block.text,
+                                text = cleanDisplayLine(block.text),
                                 accentColor = accentColor,
                                 accentContainer = accentContainer,
                                 codeContainer = codeContainer,
@@ -163,9 +165,10 @@ fun MarkdownSummaryView(
                         )
                         Spacer(Modifier.width(9.dp))
                         Text(
-                            text = remember(block.text, accentColor, accentContainer, codeContainer, handleTimestampTap != null) {
+                            text = remember(block.text, accentColor, accentContainer, codeContainer, primaryInk, handleTimestampTap != null) {
                                 renderInlineMarkdown(
-                                    text = block.text,
+                                    text = cleanDisplayLine(block.text),
+                                    primaryInk = primaryInk,
                                     accentColor = accentColor,
                                     accentContainer = accentContainer,
                                     codeContainer = codeContainer,
@@ -183,7 +186,7 @@ fun MarkdownSummaryView(
                     Text(
                         text = remember(block.text, accentColor, accentContainer, codeContainer, handleTimestampTap != null) {
                             renderInlineMarkdown(
-                                text = block.text,
+                                text = cleanDisplayLine(block.text),
                                 accentColor = accentColor,
                                 accentContainer = accentContainer,
                                 codeContainer = codeContainer,
@@ -236,6 +239,29 @@ private fun parseMarkdownBlocks(markdown: String): List<MdBlock> {
     return result
 }
 
+/**
+ * Strips parenthesized/mid-line timestamp clutter (`([00:48])` / `( [00:48] )`) and places one
+ * tidy clickable `[MM:SS]` anchor at the very end of the line for calm readability.
+ */
+private fun cleanDisplayLine(raw: String): String {
+    var trailingStamp: String? = null
+    val body = raw
+        .replace(Regex("\\(\\s*(\\[\\d{1,2}:\\d{2}(?::\\d{2})?])\\s*\\)"), " $1 ")
+        .let { normalized ->
+            TIMESTAMP_REGEX.replace(normalized) { m ->
+                if (trailingStamp == null) trailingStamp = m.value
+                ""
+            }
+        }
+        .replace(Regex("\\s+([.,;:])"), "$1")
+        .replace(Regex("\\*\\*\\s+—"), "** —")
+        .replace(Regex("\\s+—\\s*$"), "")
+        .replace(Regex(" {2,}"), " ")
+        .trim()
+    val stamp = trailingStamp ?: return body
+    return if (body.isEmpty()) stamp else "$body $stamp"
+}
+
 private fun parseTimestampToMs(clock: String): Long? {
     val parts = clock.split(":").mapNotNull { it.toLongOrNull() }
     return when (parts.size) {
@@ -247,6 +273,7 @@ private fun parseTimestampToMs(clock: String): Long? {
 
 private fun renderInlineMarkdown(
     text: String,
+    primaryInk: Color = Color.Unspecified,
     accentColor: Color,
     accentContainer: Color,
     codeContainer: Color,
@@ -262,9 +289,9 @@ private fun renderInlineMarkdown(
             val ms = parseTimestampToMs(clockLabel)
             val chipStyle = SpanStyle(
                 fontFamily = TelemetryMonoFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                color = accentColor,
+                fontWeight = FontWeight.Medium,
+                fontSize = 11.sp,
+                color = if (primaryInk != Color.Unspecified) primaryInk else accentColor,
                 background = accentContainer,
                 fontFeatureSettings = "tnum"
             )

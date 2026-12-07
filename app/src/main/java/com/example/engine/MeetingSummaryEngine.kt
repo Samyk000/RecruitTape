@@ -165,7 +165,12 @@ class MeetingSummaryEngine(
             val effectiveTemplateId = template?.id ?: SummaryTemplateSeeder.AUTO_SMART_TEMPLATE_ID
             val effectiveTemplateTitle = template?.title ?: SummaryTemplateSeeder.AUTO_SMART_TITLE
 
-            val formattedTranscript = SummaryPromptSupport.formatCompactSpeakerTranscript(transcript, speakers)
+            val formattedTranscript = SummaryPromptSupport.formatCompactSpeakerTranscript(
+                segments = transcript,
+                speakers = speakers,
+                timestampIntervalMs = 18_000L,
+                inlineTimestampWithTurn = true
+            )
             val bookmarksBlock = SummaryPromptSupport.buildBookmarksContextBlock(vadSegments, transcript, speakers)
             val speakerRoster = SummaryPromptSupport.buildSpeakerRosterLine(speakers)
             val durationLabel = formatDurationClock(meeting.durationMs)
@@ -207,6 +212,7 @@ class MeetingSummaryEngine(
                 requiredTokens <= 1900 -> 2048
                 requiredTokens <= 2900 -> 3072
                 requiredTokens <= 3900 -> 4096
+                requiredTokens <= 5800 -> 6144
                 else -> budget.maxContextLength
             }.coerceAtMost(budget.maxContextLength)
 
@@ -334,7 +340,7 @@ class MeetingSummaryEngine(
                 val mapStart = postLoadProgressStart
                 val mapEnd = 0.72f
                 val slicePerChunk = (mapEnd - mapStart) / chunks.size.coerceAtLeast(1)
-                val perChunkTargetChars = 540f
+                val perChunkTargetChars = 760f
                 val synthTargetChars = SummaryPromptSupport.estimateTargetSummaryChars(formattedTranscript.length, template).toFloat()
                 val partialNotes = mutableListOf<String>()
 
@@ -342,10 +348,10 @@ class MeetingSummaryEngine(
                     (synthTargetChars / calibration.decodeCharsPerSec)
 
                 chunks.forEachIndexed { idx, chunkText ->
-                    val chunkSystem = """
-                        Extract the key discussion points, context, questions and answers, decisions, and action items from this part of the conversation.
-                        Keep speaker names and inline [MM:SS] timestamps when helpful. Stay strictly faithful to what was spoken. Output concise Markdown bullets only.
-                    """.trimIndent()
+                    val chunkSystem = SummaryPromptSupport.buildChunkSystemPrompt(
+                        template = template,
+                        hasSpeakers = speakers.isNotEmpty()
+                    )
                     val chunkUser = "Recording: ${meeting.title} ($durationLabel · Part ${idx + 1}/${chunks.size})\n$speakerRoster\n\n$chunkText"
 
                     val chunkStartP = mapStart + idx * slicePerChunk
@@ -361,7 +367,7 @@ class MeetingSummaryEngine(
                         useLocal = useLocal,
                         systemPrompt = chunkSystem,
                         userPrompt = chunkUser,
-                        maxTokens = if (useLocal) 420 else 680,
+                        maxTokens = if (useLocal) 560 else 760,
                         contextLength = rightSizedContext,
                         byoBaseUrl = settings.byoBaseUrl,
                         byoModelId = settings.byoModelId,
@@ -438,10 +444,15 @@ class MeetingSummaryEngine(
                 }
             }
 
-            val cleanedMarkdown = SummaryPromptSupport.sanitizeMarkdownOutput(finalMarkdown)
-            if (cleanedMarkdown.isBlank()) {
+            val sanitizedMarkdown = SummaryPromptSupport.sanitizeMarkdownOutput(finalMarkdown)
+            if (sanitizedMarkdown.isBlank()) {
                 throw IllegalStateException("The language model returned an empty summary. Try regenerating or switching models.")
             }
+            val cleanedMarkdown = SummaryPromptSupport.groundAndVerifyTimestamps(
+                markdown = sanitizedMarkdown,
+                segments = transcript,
+                durationMs = meeting.durationMs
+            )
 
             val existingForTemplate = if (replaceExistingSummaries) {
                 null
@@ -691,8 +702,8 @@ class MeetingSummaryEngine(
             (prefillSec + decodeSec).coerceAtLeast(2f)
         } else {
             val perChunkPrefill = chunks.sumOf { ((it.length + 350) / 3.8).toInt() } / calibration.prefillTokensPerSec
-            val perChunkDecode = (chunks.size * 540f) / calibration.decodeCharsPerSec
-            val synthPrefill = ((chunks.size * 540f + 900f) / 3.8f) / calibration.prefillTokensPerSec
+            val perChunkDecode = (chunks.size * 760f) / calibration.decodeCharsPerSec
+            val synthPrefill = ((chunks.size * 760f + 900f) / 3.8f) / calibration.prefillTokensPerSec
             val synthDecode = finalChars / calibration.decodeCharsPerSec
             (perChunkPrefill + perChunkDecode + synthPrefill + synthDecode).coerceAtLeast(4f)
         }
@@ -750,11 +761,11 @@ class MeetingSummaryEngine(
         return when {
             isLargeLocal && totalRamGb >= 7.2 -> ContextBudget(
                 modelBucket = "large_4b",
-                maxContextLength = 6144,
-                maxSinglePassChars = 14_400,
-                chunkSizeChars = 9_600,
-                singlePassMaxTokens = 760,
-                synthesisMaxTokens = 820,
+                maxContextLength = 8192,
+                maxSinglePassChars = 20_000,
+                chunkSizeChars = 11_000,
+                singlePassMaxTokens = 1024,
+                synthesisMaxTokens = 1080,
                 estimatedColdLoadSec = 4.2f
             )
             isLargeLocal -> ContextBudget(
@@ -762,26 +773,35 @@ class MeetingSummaryEngine(
                 maxContextLength = 4096,
                 maxSinglePassChars = 10_400,
                 chunkSizeChars = 7_400,
-                singlePassMaxTokens = 720,
-                synthesisMaxTokens = 780,
+                singlePassMaxTokens = 880,
+                synthesisMaxTokens = 940,
                 estimatedColdLoadSec = 4.2f
             )
             isSmallLocal -> ContextBudget(
                 modelBucket = "small_2b",
                 maxContextLength = 4096,
-                maxSinglePassChars = 7_200,
-                chunkSizeChars = 5_200,
-                singlePassMaxTokens = 580,
-                synthesisMaxTokens = 640,
+                maxSinglePassChars = 7_600,
+                chunkSizeChars = 5_400,
+                singlePassMaxTokens = 720,
+                synthesisMaxTokens = 780,
                 estimatedColdLoadSec = 2.0f
+            )
+            totalRamGb >= 7.2 -> ContextBudget(
+                modelBucket = "mid_3b",
+                maxContextLength = 6144,
+                maxSinglePassChars = 15_000,
+                chunkSizeChars = 8_600,
+                singlePassMaxTokens = 940,
+                synthesisMaxTokens = 980,
+                estimatedColdLoadSec = 3.0f
             )
             else -> ContextBudget(
                 modelBucket = "mid_3b",
                 maxContextLength = 4096,
                 maxSinglePassChars = 9_600,
                 chunkSizeChars = 6_800,
-                singlePassMaxTokens = 680,
-                synthesisMaxTokens = 740,
+                singlePassMaxTokens = 820,
+                synthesisMaxTokens = 880,
                 estimatedColdLoadSec = 3.0f
             )
         }

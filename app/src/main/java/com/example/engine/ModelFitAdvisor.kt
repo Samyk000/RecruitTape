@@ -326,7 +326,7 @@ object ModelFitAdvisor {
     }
 
     fun compactCatalogSubtitle(model: LocalModelEntity): String = when (model.id) {
-        "parakeet-tdt-0.6b-v3-int8" -> "Fast auto-punctuated offline speech · ≥4 GB RAM"
+        "parakeet-tdt-0.6b-v3-int8" -> "Fast punctuated speech · ≥4 GB RAM"
         "whisper-base" -> "Lightweight fast offline speech · ≥4 GB RAM"
         "whisper-small" -> "Strong accents & technical terms · ≥6 GB RAM"
         "whisper-medium" -> "Maximum local speech fidelity · ≥8 GB RAM"

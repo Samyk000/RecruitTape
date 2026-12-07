@@ -462,15 +462,14 @@ class LocalInferenceBridge : LocalModelUnloader {
                                 loadedLlamaPath = null
                             }
                             var effectiveCtx = targetCtx
-                            // Apply fast, low-temperature, flash-attention generation settings before init
-                            runCatching {
+                            fun configureParams(ctxLen: Int) {
                                 LlamaBridge.updateGenerateParams(
-                                    temperature = 0.18f,
-                                    maxTokens = 768,
+                                    temperature = 0.15f,
+                                    maxTokens = 1024,
                                     topP = 0.9f,
-                                    topK = 32,
-                                    repeatPenalty = 1.10f,
-                                    contextLength = effectiveCtx,
+                                    topK = 40,
+                                    repeatPenalty = 1.05f,
+                                    contextLength = ctxLen,
                                     numThreads = optimalLlamaThreads(),
                                     useMmap = true,
                                     flashAttention = true,
@@ -478,26 +477,19 @@ class LocalInferenceBridge : LocalModelUnloader {
                                     gpuLayers = 0
                                 )
                             }
+                            runCatching { configureParams(effectiveCtx) }
                             var ok = LlamaBridge.initGenerateModel(file.absolutePath)
+                            if (!ok && effectiveCtx > 4096) {
+                                Log.w(TAG, "Context $effectiveCtx init failed; retrying with 4096 context")
+                                effectiveCtx = 4096
+                                runCatching { configureParams(effectiveCtx) }
+                                ok = LlamaBridge.initGenerateModel(file.absolutePath)
+                            }
                             if (!ok && effectiveCtx > 2048) {
                                 // Low-RAM automatic fallback to compact 2048 context
                                 Log.w(TAG, "Context $effectiveCtx init failed; retrying with compact 2048 context")
                                 effectiveCtx = 2048
-                                runCatching {
-                                    LlamaBridge.updateGenerateParams(
-                                        temperature = 0.18f,
-                                        maxTokens = 768,
-                                        topP = 0.9f,
-                                        topK = 32,
-                                        repeatPenalty = 1.10f,
-                                        contextLength = effectiveCtx,
-                                        numThreads = optimalLlamaThreads(),
-                                        useMmap = true,
-                                        flashAttention = true,
-                                        batchSize = 512,
-                                        gpuLayers = 0
-                                    )
-                                }
+                                runCatching { configureParams(effectiveCtx) }
                                 ok = LlamaBridge.initGenerateModel(file.absolutePath)
                             }
                             if (!ok) {
@@ -578,11 +570,11 @@ class LocalInferenceBridge : LocalModelUnloader {
 
                             runCatching {
                                 LlamaBridge.updateGenerateParams(
-                                    temperature = 0.18f,
-                                    maxTokens = maxTokens.coerceIn(192, 1152),
+                                    temperature = 0.15f,
+                                    maxTokens = maxTokens.coerceIn(192, 1280),
                                     topP = 0.9f,
-                                    topK = 32,
-                                    repeatPenalty = 1.10f,
+                                    topK = 40,
+                                    repeatPenalty = 1.05f,
                                     contextLength = contextLength.coerceIn(2048, loadedLlamaContextLength),
                                     numThreads = optimalLlamaThreads(),
                                     useMmap = true,
@@ -664,23 +656,17 @@ class LocalInferenceBridge : LocalModelUnloader {
     ): String {
         val lower = modelPath.lowercase()
         val isGemma = lower.contains("gemma")
-        val isQwenThinkingFamily = lower.contains("qwen3") ||
-            lower.contains("qwen-3") ||
-            lower.contains("qwen_3")
-
-        // Disable hidden <think> monologue on Qwen 3 / 3.5 so the model outputs the final
-        // structured summary immediately instead of burning 300-600 invisible reasoning tokens.
-        val effectiveUserPrompt = if (isQwenThinkingFamily) {
-            "$userPrompt\n/no_think"
-        } else {
-            userPrompt
-        }
+        val isQwen3Only = (lower.contains("qwen3") || lower.contains("qwen-3") || lower.contains("qwen_3")) &&
+            !lower.contains("3.5")
+        val isQwenThinkingFamily = isQwen3Only || lower.contains("3.5")
 
         val messages = if (isGemma) {
             // Gemma 2 instruct Jinja templates expect user/model turns without a standalone system role
-            listOf("user" to "$systemPrompt\n\n$effectiveUserPrompt")
+            listOf("user" to "$systemPrompt\n\n$userPrompt")
         } else {
-            listOf("system" to systemPrompt, "user" to effectiveUserPrompt)
+            // Qwen 3 responds cleanly to /no_think in system/user; Qwen 3.5 relies cleanly on <think>\n\n</think>\n prefill
+            val userContent = if (isQwen3Only) "$userPrompt\n/no_think" else userPrompt
+            listOf("system" to systemPrompt, "user" to userContent)
         }
 
         val nativeFormatted = runCatching {
@@ -697,14 +683,14 @@ class LocalInferenceBridge : LocalModelUnloader {
 
         // Model-family fallbacks if the GGUF metadata omits a chat template
         return when {
-            isGemma -> "<start_of_turn>user\n$systemPrompt\n\n$effectiveUserPrompt<end_of_turn>\n<start_of_turn>model\n"
+            isGemma -> "<start_of_turn>user\n$systemPrompt\n\n$userPrompt<end_of_turn>\n<start_of_turn>model\n"
             lower.contains("llama-3") || lower.contains("llama3") ->
-                "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\n$systemPrompt<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n$effectiveUserPrompt<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
+                "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\n$systemPrompt<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n$userPrompt<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n"
             isQwenThinkingFamily ->
-                "<|im_start|>system\n$systemPrompt<|im_end|>\n<|im_start|>user\n$effectiveUserPrompt<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n"
+                "<|im_start|>system\n$systemPrompt<|im_end|>\n<|im_start|>user\n$userPrompt<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n"
             else ->
                 // ChatML (Qwen 2.5 / standard instruct)
-                "<|im_start|>system\n$systemPrompt<|im_end|>\n<|im_start|>user\n$effectiveUserPrompt<|im_end|>\n<|im_start|>assistant\n"
+                "<|im_start|>system\n$systemPrompt<|im_end|>\n<|im_start|>user\n$userPrompt<|im_end|>\n<|im_start|>assistant\n"
         }
     }
 

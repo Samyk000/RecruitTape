@@ -36,6 +36,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -79,6 +81,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.audio.formatDurationClock
 import com.example.data.ModelStatus
 import com.example.ui.theme.RecruitTapeTokens
 import com.example.ui.theme.TelemetryMonoFamily
@@ -780,10 +783,11 @@ fun FloatingProcessingTopPill(
     val actionWord = if (task.isSummarizing) "Summarizing" else "Transcribing"
     val pillLabel = if (pctLabel != null) "$actionWord · $pctLabel" else "$actionWord…"
 
-    val pillHeight = if (task.isLocalProcessing) 44.dp else 36.dp
+    val pillHeight = if (task.isLocalProcessing) 40.dp else 34.dp
     Box(
         modifier = modifier
             .height(48.dp)
+            .widthIn(max = 248.dp)
             .pressScale(interaction, pressedScale = 0.95f)
             .clickable(
                 interactionSource = interaction,
@@ -875,6 +879,102 @@ fun FloatingProcessingTopPill(
                     contentDescription = "View active processing",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Minimal top-header recording pill displayed cleanly when navigating outside the Record page
+ * during an active or paused session. Tapping returns straight to Record without losing state.
+ */
+@Composable
+fun FloatingRecordingTopPill(
+    elapsedMs: Long,
+    isPaused: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    val uiPrefs = RecruitTapeTokens.prefs
+    val colors = RecruitTapeTokens.colors
+    val isDark = uiPrefs.isDarkTheme
+    val smooth = uiPrefs.smoothAnimations
+    val interaction = remember { MutableInteractionSource() }
+
+    val statusDotColor = if (isPaused) colors.modifiedInk else colors.removedInk
+    val dotAlpha = if (smooth && !isPaused) {
+        val pulseTransition = rememberInfiniteTransition(label = "topRecDotPulse")
+        pulseTransition.animateFloat(
+            initialValue = 1.0f,
+            targetValue = 0.35f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 820, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "topRecDotAlpha"
+        ).value
+    } else {
+        1.0f
+    }
+
+    val labelPrefix = if (isPaused) "Paused" else "Rec"
+    val timeText = formatDurationClock(elapsedMs)
+
+    Box(
+        modifier = modifier
+            .height(48.dp)
+            .pressScale(interaction, pressedScale = 0.95f)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = {
+                    if (uiPrefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onClick()
+                }
+            )
+            .testTag("floating_recording_top_pill"),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, statusDotColor.copy(alpha = 0.45f)),
+            shadowElevation = if (isDark) 8.dp else 4.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .height(34.dp)
+                    .padding(start = 10.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(statusDotColor.copy(alpha = dotAlpha))
+                )
+                Text(
+                    text = "$labelPrefix · $timeText",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = TelemetryMonoFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Return to recording",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(15.dp)
                 )
             }
         }

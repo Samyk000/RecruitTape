@@ -86,9 +86,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.AppContainer
+import com.example.audio.RecordingPhase
 import com.example.data.AppSettings
 import com.example.ui.components.AmbientStudioBackground
 import com.example.ui.components.FloatingProcessingTopPill
+import com.example.ui.components.FloatingRecordingTopPill
 import com.example.ui.components.pressScale
 import com.example.ui.screens.MeetingsScreen
 import com.example.ui.screens.ModelsScreen
@@ -162,6 +164,10 @@ fun RecruitTapeShell(
     val uiPrefs = RecruitTapeTokens.prefs
     val activeBackgroundTask by meetingsVm.activeBackgroundTask.collectAsStateWithLifecycle()
     val selectedMeetingId by meetingsVm.selectedMeetingId.collectAsStateWithLifecycle()
+    val recorderTelemetry by recorderVm.telemetry.collectAsStateWithLifecycle()
+    val isLiveRecording = recorderTelemetry.phase == RecordingPhase.RECORDING ||
+        recorderTelemetry.phase == RecordingPhase.PAUSED
+    val showRecordingTopPill = isLiveRecording && currentDestination != AppDestination.RECORD
     val showFloatingTopPill = activeBackgroundTask != null &&
         !(currentDestination == AppDestination.MEETINGS && selectedMeetingId == activeBackgroundTask?.meetingId)
 
@@ -284,9 +290,9 @@ fun RecruitTapeShell(
             }
         }
 
-        // Minimal global Floating Top Processing Pill whenever background AI/STT runs off-screen
+        // Minimal global Top Header Pills centered cleanly on both axes (live recording + background AI/STT)
         AnimatedVisibility(
-            visible = showFloatingTopPill,
+            visible = showRecordingTopPill || showFloatingTopPill,
             enter = if (uiPrefs.smoothAnimations) {
                 slideInVertically(
                     animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
@@ -303,19 +309,37 @@ fun RecruitTapeShell(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
-                .padding(top = 4.dp)
+                .fillMaxWidth()
+                .height(64.dp)
+                .padding(horizontal = 44.dp)
         ) {
-            activeBackgroundTask?.let { task ->
-                FloatingProcessingTopPill(
-                    task = task,
-                    onClick = {
-                        meetingsVm.openMeeting(
-                            meetingId = task.meetingId,
-                            openSummaryTab = task.isSummarizing
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (showRecordingTopPill) {
+                    FloatingRecordingTopPill(
+                        elapsedMs = recorderTelemetry.elapsedMs,
+                        isPaused = recorderTelemetry.phase == RecordingPhase.PAUSED,
+                        onClick = { selectDestination(AppDestination.RECORD) }
+                    )
+                }
+                if (showFloatingTopPill) {
+                    activeBackgroundTask?.let { task ->
+                        FloatingProcessingTopPill(
+                            task = task,
+                            onClick = {
+                                meetingsVm.openMeeting(
+                                    meetingId = task.meetingId,
+                                    openSummaryTab = task.isSummarizing
+                                )
+                                currentDestination = AppDestination.MEETINGS
+                            },
+                            modifier = Modifier.weight(1f, fill = false)
                         )
-                        currentDestination = AppDestination.MEETINGS
                     }
-                )
+                }
             }
         }
         }

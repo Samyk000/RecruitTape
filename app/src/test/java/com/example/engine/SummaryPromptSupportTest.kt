@@ -131,4 +131,100 @@ class SummaryPromptSupportTest {
         assertEquals("Gemma 2 2B", SummaryPromptSupport.formatShortModelName("Gemma 2 2B IT (Q4)"))
         assertEquals("AI", SummaryPromptSupport.formatShortModelName("   "))
     }
+
+    @Test
+    fun `inline turn timestamp mode emits compact 18s inline anchors directly before speaker turns`() {
+        val speakers = listOf(
+            SpeakerEntity(meetingId = 1L, speakerKey = "spk_0", displayName = "Priya", roleTag = "Lead")
+        )
+        val segments = listOf(
+            TranscriptSegmentEntity(meetingId = 1L, speakerKey = "spk_0", startMs = 0L, endMs = 5_000L, text = "Opening notes."),
+            TranscriptSegmentEntity(meetingId = 1L, speakerKey = "spk_0", startMs = 20_000L, endMs = 28_000L, text = "Kotlin coroutines required.")
+        )
+
+        val formatted = SummaryPromptSupport.formatCompactSpeakerTranscript(
+            segments = segments,
+            speakers = speakers,
+            timestampIntervalMs = 18_000L,
+            inlineTimestampWithTurn = true
+        )
+        assertTrue(formatted.contains("[00:00] Priya (Lead): Opening notes."))
+        assertTrue(formatted.contains("[00:20] Priya (Lead): Kotlin coroutines required."))
+    }
+
+    @Test
+    fun `buildChunkSystemPrompt preserves template headings and grounding rules`() {
+        val template = SummaryTemplateEntity(
+            id = "tpl_hiring",
+            title = "Hiring Intake & Q&A Brief",
+            description = "Role details and Q&A",
+            markdownSections = "## Meeting Overview\n## Questions Asked & Answers Given",
+            isBuiltIn = true,
+            updatedAt = 0L
+        )
+        val prompt = SummaryPromptSupport.buildChunkSystemPrompt(template = template, hasSpeakers = true)
+        assertTrue(prompt.contains("Hiring Intake & Q&A Brief"))
+        assertTrue(prompt.contains("## Questions Asked & Answers Given"))
+        assertTrue(prompt.contains("[MM:SS]"))
+    }
+
+    @Test
+    fun `groundAndVerifyTimestamps strips impossible stamps and recovers grounded timestamps`() {
+        val transcript = listOf(
+            TranscriptSegmentEntity(
+                meetingId = 1L,
+                speakerKey = "spk_0",
+                startMs = 22_000L,
+                endMs = 30_000L,
+                text = "Backend engineer needs Kubernetes deployment and Terraform automation experience."
+            ),
+            TranscriptSegmentEntity(
+                meetingId = 1L,
+                speakerKey = "spk_1",
+                startMs = 95_000L,
+                endMs = 104_000L,
+                text = "Target compensation budget is 180 thousand dollars."
+            )
+        )
+        val rawMarkdown = """
+            ## Role Details
+            - **Cloud Stack:** Candidate must know Kubernetes deployment and Terraform automation.
+            - **Budget:** Compensation target set around 180 thousand dollars [85:00].
+            - **General Note:** Unrelated vague line without anchor.
+            - None mentioned.
+        """.trimIndent()
+
+        val verified = SummaryPromptSupport.groundAndVerifyTimestamps(
+            markdown = rawMarkdown,
+            segments = transcript,
+            durationMs = 120_000L
+        )
+
+        assertTrue("Expected recovered [00:22] on Kubernetes bullet without parens:\n$verified", verified.contains("experience. [00:22]") || verified.contains("automation. [00:22]"))
+        assertFalse("Expected impossible [85:00] hallucinated timestamp stripped:\n$verified", verified.contains("[85:00]"))
+        assertTrue("Expected recovered [01:35] after stripping impossible stamp:\n$verified", verified.contains("[01:35]"))
+        assertFalse("Must not wrap timestamps in parentheses:\n$verified", verified.contains("([00:22])") || verified.contains("([01:35])"))
+        assertFalse("Unmatched vague bullet must not receive a guessed timestamp:\n$verified", verified.lines().first { it.contains("General Note") }.contains("["))
+        assertTrue(verified.contains("- None mentioned."))
+    }
+
+    @Test
+    fun `formatSummaryForCleanCopy strips markdown headings bold ticks and timestamps cleanly`() {
+        val raw = """
+            ## Meeting Overview
+            - **Purpose:** ([00:12]) Discussed Kotlin backend hiring timeline and `Compose` UI polish. [00:12]
+
+            ## Action Items & Owners
+            - **Backend Setup:** Provision `Kubernetes` sandbox by Friday. [01:45]
+        """.trimIndent()
+
+        val copied = SummaryPromptSupport.formatSummaryForCleanCopy(raw)
+        assertFalse("Copy text must not contain ## headers:\n$copied", copied.contains("##"))
+        assertFalse("Copy text must not contain ** markers:\n$copied", copied.contains("**"))
+        assertFalse("Copy text must not contain backticks:\n$copied", copied.contains("`"))
+        assertFalse("Copy text must not contain timestamps:\n$copied", copied.contains("00:12") || copied.contains("01:45"))
+        assertTrue(copied.contains("Meeting Overview"))
+        assertTrue(copied.contains("• Purpose: Discussed Kotlin backend hiring timeline and Compose UI polish."))
+        assertTrue(copied.contains("• Backend Setup: Provision Kubernetes sandbox by Friday."))
+    }
 }

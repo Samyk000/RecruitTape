@@ -64,6 +64,7 @@ import com.example.audio.PlaybackState
 import com.example.audio.formatDurationClock
 import com.example.data.SpeakerEntity
 import com.example.data.TranscriptSegmentEntity
+import com.example.engine.SummaryPromptSupport
 import com.example.ui.components.TemplateManagerSheet
 import com.example.ui.theme.RecruitTapeTokens
 import com.example.ui.viewmodel.MeetingsViewModel
@@ -534,9 +535,11 @@ fun MeetingDetailScreen(
                     },
                     onCopyNotes = {
                         val md = detail.summary?.markdownContent ?: return@SummaryTabContent
+                        val cleanText = SummaryPromptSupport.formatSummaryForCleanCopy(md)
+                            .ifBlank { md }
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("${meeting.title} Summary", md))
-                        copyFeedback = "Copied meeting summary to clipboard."
+                        cm.setPrimaryClip(ClipData.newPlainText("${meeting.title} Summary", cleanText))
+                        copyFeedback = "Copied clean summary to clipboard."
                     },
                     onShareNotes = {
                         val exportMd = viewModel.buildExportMarkdown(detail)

@@ -51,6 +51,7 @@ import com.example.BuildConfig
 import com.example.data.LocalModelEntity
 import com.example.data.ModelKind
 import com.example.data.ModelStatus
+import com.example.data.SummaryTemplateSeeder
 import com.example.ui.components.EditorialMasthead
 import com.example.ui.components.InlineStatusBanner
 import com.example.ui.components.TemplateManagerSheet
@@ -268,9 +269,12 @@ fun ModelsScreen(
             when (tab) {
                 SettingsTab.ACTIVE_SETUP -> ActiveSetupTab(
                     settings = settings,
-                    activeTemplateTitle = summaryTemplates.firstOrNull { it.id == settings.defaultSummaryTemplateId }?.title
-                        ?: summaryTemplates.firstOrNull()?.title
-                        ?: "Hiring Intake & Q&A Brief",
+                    activeTemplateTitle = if (settings.defaultSummaryTemplateId == SummaryTemplateSeeder.AUTO_SMART_TEMPLATE_ID) {
+                        SummaryTemplateSeeder.AUTO_SMART_TITLE
+                    } else {
+                        summaryTemplates.firstOrNull { it.id == settings.defaultSummaryTemplateId }?.title
+                            ?: SummaryTemplateSeeder.AUTO_SMART_TITLE
+                    },
                     templateCount = summaryTemplates.size,
                     hardware = hardware,
                     downloadedVoiceModels = downloadedVoiceModels,

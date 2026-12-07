@@ -108,7 +108,9 @@ internal fun SummaryTabContent(
     onShareNotes: () -> Unit,
     onTimestampClick: (Long) -> Unit
 ) {
-    val activeTemplate = templates.firstOrNull { it.id == selectedTemplateId } ?: templates.firstOrNull()
+    val isNoTemplate = selectedTemplateId == SummaryTemplateSeeder.AUTO_SMART_TEMPLATE_ID ||
+        templates.none { it.id == selectedTemplateId }
+    val activeTemplate = if (isNoTemplate) null else templates.firstOrNull { it.id == selectedTemplateId }
     var showKeepOrDiscardDialog by remember { mutableStateOf(false) }
 
     if (showKeepOrDiscardDialog) {
@@ -219,7 +221,6 @@ internal fun SummaryTabContent(
         }
 
         item {
-            val isNoTemplate = selectedTemplateId == SummaryTemplateSeeder.AUTO_SMART_TEMPLATE_ID || activeTemplate == null
             var templatesExpanded by rememberSaveable { mutableStateOf(!isNoTemplate) }
 
             EditorialCard {
@@ -311,7 +312,7 @@ internal fun SummaryTabContent(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = activeTemplate?.description
-                        ?: "No Template means the AI will give the summary of the conversation.",
+                        ?: "Summarizes the conversation naturally with no fixed template sections.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,

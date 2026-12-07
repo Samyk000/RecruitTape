@@ -72,6 +72,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -121,7 +122,7 @@ fun AmbientStudioBackground(
 ) {
     val bgColor = MaterialTheme.colorScheme.background
     val onBgColor = MaterialTheme.colorScheme.onBackground
-    val hairline = RecruitTapeTokens.colors.hairline
+    val accent = RecruitTapeTokens.colors.studioAccent
     val isDark = RecruitTapeTokens.prefs.isDarkTheme
 
     CompositionLocalProvider(LocalContentColor provides onBgColor) {
@@ -129,19 +130,17 @@ fun AmbientStudioBackground(
             modifier = modifier
                 .fillMaxSize()
                 .background(bgColor)
-                .drawWithCache {
-                    val topSheenAlpha = (if (isDark) 0.14f else 0.24f) * intensity.coerceIn(0f, 1.2f)
+                .drawBehind {
+                    val topTintAlpha = (if (isDark) 0.08f else 0.09f) * intensity.coerceIn(0f, 1.2f)
                     val topBrush = Brush.verticalGradient(
                         colors = listOf(
-                            hairline.copy(alpha = topSheenAlpha),
+                            accent.copy(alpha = topTintAlpha),
                             Color.Transparent
                         ),
                         startY = 0f,
                         endY = (size.height * 0.22f).coerceAtLeast(1f)
                     )
-                    onDrawBehind {
-                        drawRect(brush = topBrush)
-                    }
+                    drawRect(brush = topBrush)
                 },
             content = content
         )
