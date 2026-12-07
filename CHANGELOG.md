@@ -4,6 +4,16 @@ All notable releases of **RecruitTape** are documented here. Copy any version se
 
 ---
 
+## [v3.1] — Refreshed Design, Voice-Reactive Orb, Faster Search & Cleaner Notes
+
+### Highlights
+- **Refreshed Studio Look & App Icons**: Updated Light and Dark surfaces with cleaner spacing and readability, six accent colors (*Blood*, *Cobalt*, *Emerald*, *Yellow*, *Violet*, *Off White*), and matching Light/Dark header icons paired with a sleek dark app icon.
+- **Voice-Reactive Solve Orb & Header Controls**: Added a smooth constellation orb visualizer on Record, plus minimal top-header pills showing live recording time or background summary progress—tap anytime to jump straight back.
+- **Richer Offline Summaries & Cleaner Layout**: Improved on-device AI note detail and real timestamps, kept clickable timestamps neatly at the end of lines, fixed the **No Template** description, and made **Copy** produce clean plain text with no Markdown symbols or timestamps.
+- **Faster Search & Smoother Cloud AI**: Instant keyword search across spoken transcripts, stronger retry handling for Cloud providers, and interactive live previews during onboarding.
+
+---
+
 ## [v3.0] — Multi-Template Summaries, Full-Transcript Search & Polished Mobile UI
 
 ### Highlights
