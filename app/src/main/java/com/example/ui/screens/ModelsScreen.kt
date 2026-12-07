@@ -160,7 +160,7 @@ fun ModelsScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         EditorialMasthead(
-            eyebrow = "MODELS & ENGINE SETTINGS · v${BuildConfig.VERSION_NAME}",
+            eyebrow = "Engine & model settings · v${BuildConfig.VERSION_NAME}",
             title = "Settings",
             trailing = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -204,7 +204,7 @@ fun ModelsScreen(
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 SettingsTab.entries.forEachIndexed { idx, tab ->
                     SegmentedButton(
@@ -325,8 +325,7 @@ fun ModelsScreen(
                     onSelectThemeMode = viewModel::setThemeMode,
                     onSelectAccentColor = viewModel::setAccentColor,
                     onSelectReadingScale = viewModel::setReadingTextScale,
-                    onToggleHaptics = viewModel::setHapticsEnabled,
-                    onToggleSmoothAnimations = viewModel::setSmoothAnimations
+                    onToggleHaptics = viewModel::setHapticsEnabled
                 )
             }
         }

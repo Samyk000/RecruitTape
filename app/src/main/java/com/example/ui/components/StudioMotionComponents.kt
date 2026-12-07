@@ -915,3 +915,282 @@ fun SiriLiquidGlassOrb(
         }
     }
 }
+
+/**
+ * Hardware-inspired calibrated VU & live amplitude tape ribbon.
+ * Reads live audio strictly inside Canvas frame callbacks (0 Compose recompositions/sec)
+ * and renders a calm calibrated baseline when idle or when reduced motion is active.
+ */
+@Composable
+fun PrecisionVuTapeRibbon(
+    audioLevelProvider: () -> LiveAudioLevel,
+    isRecording: Boolean,
+    isPaused: Boolean,
+    isSpeechDetected: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val uiPrefs = RecruitTapeTokens.prefs
+    val colors = RecruitTapeTokens.colors
+    val smooth = uiPrefs.smoothAnimations
+    val primaryInk = MaterialTheme.colorScheme.onBackground
+    val trackBg = MaterialTheme.colorScheme.surfaceVariant
+    val hairline = colors.hairline
+    val hairlineStrong = colors.hairlineStrong
+    val accent = colors.studioAccent
+    val pausedInk = colors.modifiedInk
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
+    val powerManager = remember(context) {
+        context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+    }
+
+    val currentRecording by rememberUpdatedState(isRecording)
+    val currentPaused by rememberUpdatedState(isPaused)
+    val currentSpeech by rememberUpdatedState(isSpeechDetected)
+    val currentProvider by rememberUpdatedState(audioLevelProvider)
+
+    val barCount = 36
+    val barHistory = remember { FloatArray(barCount) { 0.08f } }
+    val frameTick = remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(smooth, isRecording, isPaused, lifecycleOwner) {
+        if (!isRecording && !isPaused) {
+            for (i in 0 until barCount) barHistory[i] = 0.08f
+            frameTick.longValue = frameTick.longValue + 1L
+            return@LaunchedEffect
+        }
+        if (!smooth) {
+            for (i in 0 until barCount) {
+                barHistory[i] = if (isPaused) 0.14f else 0.34f
+            }
+            frameTick.longValue = frameTick.longValue + 1L
+            return@LaunchedEffect
+        }
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var lastPushNanos = 0L
+            var isPowerSave = runCatching { powerManager?.isPowerSaveMode == true }.getOrDefault(false)
+            var lastPowerCheck = 0L
+            while (currentRecording || currentPaused) {
+                withFrameNanos { frameNanos ->
+                    if (frameNanos - lastPowerCheck > 2_000_000_000L) {
+                        lastPowerCheck = frameNanos
+                        isPowerSave = runCatching { powerManager?.isPowerSaveMode == true }.getOrDefault(false)
+                    }
+                    val stepIntervalNs = when {
+                        currentPaused -> 120_000_000L
+                        isPowerSave -> 64_000_000L
+                        else -> 42_000_000L
+                    }
+                    if (lastPushNanos != 0L && (frameNanos - lastPushNanos) < stepIntervalNs) {
+                        return@withFrameNanos
+                    }
+                    lastPushNanos = frameNanos
+                    val sample = if (currentRecording) currentProvider() else LiveAudioLevel()
+                    val floor = if (currentPaused) 0.10f else if (currentSpeech) 0.24f else 0.10f
+                    val nextVal = if (currentRecording) {
+                        sample.amplitude.coerceIn(0f, 1f).coerceAtLeast(floor)
+                    } else {
+                        0.12f
+                    }
+                    for (i in 0 until barCount - 1) {
+                        barHistory[i] = barHistory[i + 1]
+                    }
+                    barHistory[barCount - 1] = nextVal
+                    frameTick.longValue = frameTick.longValue + 1L
+                }
+            }
+        }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = trackBg,
+        border = BorderStroke(1.dp, hairline),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(52.dp)
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            // Observe frameTick inside Canvas draw pass only
+            frameTick.longValue
+
+            val midY = size.height / 2f
+            drawLine(
+                color = hairline,
+                start = Offset(0f, midY),
+                end = Offset(size.width, midY),
+                strokeWidth = 1.dp.toPx()
+            )
+
+            val slotW = size.width / barCount
+            val barW = (slotW * 0.44f).coerceIn(2.dp.toPx(), 3.2.dp.toPx())
+            val maxHalfH = (size.height / 2f) - 2.dp.toPx()
+
+            for (i in 0 until barCount) {
+                val amp = barHistory[i].coerceIn(0.06f, 1f)
+                val barHalfH = if (!isRecording && !isPaused) {
+                    3.dp.toPx()
+                } else {
+                    (3.dp.toPx() + maxHalfH * amp).coerceAtMost(maxHalfH)
+                }
+                val x = slotW * i + slotW / 2f
+                val barColor = when {
+                    !isRecording && !isPaused -> hairlineStrong
+                    isPaused -> pausedInk.copy(alpha = 0.55f)
+                    amp >= 0.42f || isSpeechDetected && i >= barCount - 8 -> accent
+                    else -> primaryInk.copy(alpha = 0.62f)
+                }
+                drawLine(
+                    color = barColor,
+                    start = Offset(x, midY - barHalfH),
+                    end = Offset(x, midY + barHalfH),
+                    strokeWidth = barW,
+                    cap = StrokeCap.Round
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Tactile, machined Start / Stop transport dial with concentric bezel collar
+ * and steady active pulse only while recording is live.
+ */
+@Composable
+fun MachinedTransportButton(
+    isRecording: Boolean,
+    isPaused: Boolean,
+    isSaving: Boolean,
+    onClick: () -> Unit,
+    buttonTestTag: String,
+    modifier: Modifier = Modifier
+) {
+    val uiPrefs = RecruitTapeTokens.prefs
+    val colors = RecruitTapeTokens.colors
+    val smooth = uiPrefs.smoothAnimations
+    val isActive = isRecording || isPaused
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = tween(if (smooth) 110 else 0),
+        label = "transportPressScale"
+    )
+
+    val pulseTransition = rememberInfiniteTransition(label = "transportLivePulse")
+    val pulsePhase by pulseTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "transportRing"
+    )
+
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            isRecording -> colors.removedInk
+            isPaused -> colors.modifiedInk
+            else -> MaterialTheme.colorScheme.onBackground
+        },
+        animationSpec = tween(if (smooth) 180 else 0),
+        label = "transportBg"
+    )
+    val contentTint by animateColorAsState(
+        targetValue = when {
+            isRecording || isPaused -> MaterialTheme.colorScheme.onError
+            else -> MaterialTheme.colorScheme.background
+        },
+        animationSpec = tween(if (smooth) 180 else 0),
+        label = "transportFg"
+    )
+
+    Box(
+        modifier = modifier.size(80.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        val outerRingColor = when {
+            isRecording -> colors.removedInk.copy(alpha = if (smooth) (0.55f * (1f - pulsePhase)) else 0.45f)
+            isPaused -> colors.modifiedInk.copy(alpha = 0.4f)
+            else -> colors.studioAccent.copy(alpha = 0.45f)
+        }
+        val ringRadiusScale = if (isRecording && smooth) 1f + pulsePhase * 0.14f else 1f
+
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .graphicsLayer {
+                    scaleX = ringRadiusScale
+                    scaleY = ringRadiusScale
+                }
+                .clip(CircleShape)
+                .background(Color.Transparent)
+                .drawWithCache {
+                    onDrawBehind {
+                        drawCircle(
+                            color = outerRingColor,
+                            radius = size.minDimension / 2f - 1.dp.toPx(),
+                            style = Stroke(width = if (isRecording) 2.dp.toPx() else 1.25.dp.toPx())
+                        )
+                    }
+                }
+        )
+
+        Surface(
+            modifier = Modifier
+                .size(62.dp)
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+                .testTag(buttonTestTag),
+            shape = CircleShape,
+            color = containerColor,
+            contentColor = contentTint,
+            border = if (uiPrefs.isDarkTheme && !isActive) {
+                BorderStroke(1.dp, colors.hairlineStrong)
+            } else null,
+            shadowElevation = if (isActive) 4.dp else 2.dp,
+            enabled = !isSaving,
+            interactionSource = interactionSource,
+            onClick = onClick
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                if (isSaving) {
+                    CircularProgressIndicator(
+                        color = contentTint,
+                        strokeWidth = 2.4.dp,
+                        modifier = Modifier.size(24.dp)
+                    )
+                } else {
+                    AnimatedContent(
+                        targetState = isActive,
+                        transitionSpec = {
+                            if (!smooth) {
+                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                            } else {
+                                (scaleIn(tween(150), initialScale = 0.75f) + fadeIn(tween(150))) togetherWith
+                                    (scaleOut(tween(100), targetScale = 0.75f) + fadeOut(tween(100)))
+                            }
+                        },
+                        label = "transportIcon"
+                    ) { active ->
+                        Icon(
+                            imageVector = if (active) Icons.Default.Stop else Icons.Default.Mic,
+                            contentDescription = if (active) "Stop recording" else "Start recording",
+                            tint = contentTint,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

@@ -72,7 +72,7 @@ internal fun CompactAudioPlayerBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         VadPlaybackTimeline(
@@ -120,8 +120,10 @@ internal fun CompactAudioPlayerBar(
             }
             OutlinedButton(
                 onClick = onCycleSpeed,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, RecruitTapeTokens.colors.hairlineStrong),
                 modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp)
             ) {
                 Text(
                     text = "${playback.playbackSpeed}x",
@@ -158,7 +160,7 @@ internal fun TranscriptTabContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {

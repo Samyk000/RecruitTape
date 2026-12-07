@@ -180,7 +180,12 @@ class RecruitTapeRepositoryTest {
 
         val context = ApplicationProvider.getApplicationContext<Context>()
         val migrated = Room.databaseBuilder(context, AppDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
+            .addMigrations(
+                AppDatabase.MIGRATION_1_2,
+                AppDatabase.MIGRATION_2_3,
+                AppDatabase.MIGRATION_3_4,
+                AppDatabase.MIGRATION_4_5
+            )
             .allowMainThreadQueries()
             .build()
         try {
@@ -293,5 +298,40 @@ class RecruitTapeRepositoryTest {
         val afterRestart = repository.summaryTemplates.first()
         assertTrue(afterRestart.none { it.id == builtInTarget.id })
         assertEquals(initialTemplates.size - 1, afterRestart.size)
+    }
+
+    @Test
+    fun `fts4 search matches transcript prefixes and handles punctuation safely`() = runTest {
+        val meetingId = repository.saveCompletedRecording(
+            meeting = MeetingEntity(
+                title = "Backend Architecture",
+                durationMs = 8_000L,
+                archiveFilePath = "/tmp/arch.m4a",
+                pcm16kFilePath = ""
+            ),
+            vadSegments = emptyList()
+        )
+        repository.saveTranscriptAndSpeakers(
+            meetingId = meetingId,
+            speakers = emptyList(),
+            segments = listOf(
+                TranscriptSegmentEntity(
+                    meetingId = meetingId,
+                    speakerKey = "",
+                    startMs = 0L,
+                    endMs = 4_000L,
+                    text = "We need Kotlin Coroutines and C++ expertise for Q3/2026."
+                )
+            )
+        )
+
+        val prefixHits = repository.searchMeetings("kotl").first()
+        assertEquals(listOf(meetingId), prefixHits.map { it.id })
+
+        val operatorSafeHits = repository.searchMeetings("C++ (Q3/2026) OR -:").first()
+        assertEquals(listOf(meetingId), operatorSafeHits.map { it.id })
+
+        val punctuationOnlyHits = repository.searchMeetings("+++").first()
+        assertTrue(punctuationOnlyHits.isEmpty())
     }
 }

@@ -19,7 +19,21 @@ class RecruitTapeRepository(
 
     override fun searchMeetings(query: String): Flow<List<MeetingEntity>> {
         val cleaned = query.trim()
-        return if (cleaned.isEmpty()) meetings else db.meetingDao().searchMeetings(cleaned)
+        if (cleaned.isEmpty()) return meetings
+        val ftsQuery = buildSafeFtsPrefixQuery(cleaned)
+        return if (ftsQuery.isEmpty()) {
+            db.meetingDao().searchMeetingsLike(cleaned)
+        } else {
+            db.meetingDao().searchMeetingsFts(cleaned, ftsQuery)
+        }
+    }
+
+    private fun buildSafeFtsPrefixQuery(raw: String): String {
+        val reservedFtsOperators = setOf("AND", "OR", "NOT", "NEAR")
+        return raw.split(Regex("[^\\p{L}\\p{Nd}_]+"))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it !in reservedFtsOperators }
+            .joinToString(" ") { token -> "$token*" }
     }
 
     suspend fun ensureSummaryTemplatesSeeded(dismissedBuiltInIds: Set<String> = emptySet()) {

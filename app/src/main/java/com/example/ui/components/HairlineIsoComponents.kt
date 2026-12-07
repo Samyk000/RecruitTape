@@ -74,13 +74,14 @@ private fun rememberHairlineIsoPalette(): HairlineIsoPalette {
     val ink = MaterialTheme.colorScheme.onBackground
     val secondaryInk = MaterialTheme.colorScheme.onSurfaceVariant
 
-    return remember(isDark, surface, surfaceVariant, ink, secondaryInk, colors) {
+    val bg = MaterialTheme.colorScheme.background
+    return remember(isDark, bg, surface, surfaceVariant, ink, secondaryInk, colors) {
         if (isDark) {
             HairlineIsoPalette(
-                topFill = Color(0xFF171A21),
-                leftFill = Color(0xFF12151B),
-                rightFill = Color(0xFF0E1015),
-                elevatedTopFill = Color(0xFF1D212A),
+                topFill = lerp(surface, surfaceVariant, 0.35f),
+                leftFill = surface,
+                rightFill = bg,
+                elevatedTopFill = surfaceVariant,
                 strokePrimary = ink.copy(alpha = 0.84f),
                 strokeMuted = secondaryInk.copy(alpha = 0.44f),
                 gridDot = colors.hairlineStrong.copy(alpha = 0.65f),
@@ -91,10 +92,10 @@ private fun rememberHairlineIsoPalette(): HairlineIsoPalette {
             )
         } else {
             HairlineIsoPalette(
-                topFill = Color(0xFFFFFFFF),
-                leftFill = Color(0xFFF3F1EC),
-                rightFill = Color(0xFFE9E6DF),
-                elevatedTopFill = Color(0xFFFFFFFF),
+                topFill = surface,
+                leftFill = surfaceVariant,
+                rightFill = lerp(surfaceVariant, bg, 0.45f),
+                elevatedTopFill = surface,
                 strokePrimary = ink.copy(alpha = 0.86f),
                 strokeMuted = secondaryInk.copy(alpha = 0.42f),
                 gridDot = colors.hairlineStrong.copy(alpha = 0.72f),

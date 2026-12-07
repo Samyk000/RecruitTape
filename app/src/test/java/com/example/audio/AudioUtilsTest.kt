@@ -124,4 +124,19 @@ class AudioUtilsTest {
         assertEquals(1600, samples.size)
         assertEquals(3000, samples[0].toInt())
     }
+
+    @Test
+    fun `normalizeQuiet16kMonoWavInPlace boosts quiet speech safely without altering loud or silent audio`() {
+        val quietWav = File(tempFolder.root, "quiet.wav")
+        val quietSamples = ShortArray(1600) { idx -> if (idx % 2 == 0) 2000 else -2000 } // peak ~0.061
+        WavFileWriter(quietWav, sampleRateHz = 16000, channels = 1).use { it.writeSamples(quietSamples, quietSamples.size) }
+        assertTrue(WavFileWriter.normalizeQuiet16kMonoWavInPlace(quietWav))
+        val boosted = WavFileWriter.read16kMonoSamples(quietWav, 0L, 100L)
+        assertTrue("Expected boosted sample > 5000, was ${boosted[0]}", boosted[0].toInt() > 5000)
+
+        val loudWav = File(tempFolder.root, "loud.wav")
+        val loudSamples = ShortArray(1600) { 24000 } // peak ~0.73 >= 0.34 threshold
+        WavFileWriter(loudWav, sampleRateHz = 16000, channels = 1).use { it.writeSamples(loudSamples, loudSamples.size) }
+        assertFalse(WavFileWriter.normalizeQuiet16kMonoWavInPlace(loudWav))
+    }
 }

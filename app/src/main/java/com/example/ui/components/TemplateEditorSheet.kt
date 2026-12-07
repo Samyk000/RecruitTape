@@ -432,8 +432,8 @@ fun TemplateManagerSheet(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -491,7 +491,7 @@ fun TemplateManagerSheet(
                                             onSelectTemplate(tpl.id)
                                             closeSheetSmoothly()
                                         },
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(8.dp),
                                         colors = ButtonDefaults.outlinedButtonColors(
                                             containerColor = if (isSelected) {
                                                 RecruitTapeTokens.colors.studioAccentContainer
@@ -501,14 +501,14 @@ fun TemplateManagerSheet(
                                             contentColor = MaterialTheme.colorScheme.onBackground
                                         ),
                                         border = BorderStroke(
-                                            width = if (isSelected) 1.3.dp else 1.dp,
+                                            width = if (isSelected) 1.25.dp else 1.dp,
                                             color = if (isSelected) {
                                                 RecruitTapeTokens.colors.studioAccent
                                             } else {
                                                 RecruitTapeTokens.colors.hairlineStrong
                                             }
                                         ),
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(36.dp)
@@ -541,9 +541,9 @@ fun TemplateManagerSheet(
                                                 sections = tpl.markdownSections
                                             )
                                         },
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(8.dp),
                                         border = BorderStroke(1.dp, RecruitTapeTokens.colors.hairlineStrong),
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(36.dp)
@@ -567,12 +567,12 @@ fun TemplateManagerSheet(
 
                                     OutlinedButton(
                                         onClick = { pendingDeleteTemplate = tpl },
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(8.dp),
                                         border = BorderStroke(
                                             1.dp,
                                             RecruitTapeTokens.colors.removedInk.copy(alpha = 0.35f)
                                         ),
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(36.dp)
@@ -743,7 +743,7 @@ private fun TemplateGuideCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onToggle)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -754,8 +754,8 @@ private fun TemplateGuideCard(
                     Icon(
                         imageVector = Icons.Outlined.Lightbulb,
                         contentDescription = null,
-                        tint = RecruitTapeTokens.colors.studioAccent,
-                        modifier = Modifier.size(17.dp)
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Template guide & quick starters",

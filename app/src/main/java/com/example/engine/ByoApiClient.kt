@@ -5,6 +5,7 @@ import com.example.domain.ByoCatalogGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
@@ -182,6 +183,10 @@ class ByoApiClient : ByoCatalogGateway {
                 put("temperature", 0.2)
                 put("max_tokens", maxTokens)
                 put("stream", true)
+                if (validBase.contains("openrouter.ai", ignoreCase = true)) {
+                    // Prevent OpenRouter thinking models from burning output budget on hidden reasoning tokens
+                    put("reasoning", JSONObject().put("exclude", true))
+                }
                 put(
                     "messages",
                     JSONArray().apply {
@@ -202,95 +207,136 @@ class ByoApiClient : ByoCatalogGateway {
                 reqBuilder.addHeader("Authorization", "Bearer $apiKey")
             }
 
-            val call = client.newCall(reqBuilder.build())
-            activeStreamCall.set(call)
-            val completionHandle = currentCoroutineContext().job.invokeOnCompletion { cause ->
-                if (cause != null) {
-                    call.cancel()
-                }
-            }
+            val request = reqBuilder.build()
             val output = StringBuilder()
+            var sawReasoningTokens = false
+            var hitLengthLimit = false
+            val maxAttempts = 3
 
-            try {
-                call.execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        val raw = resp.body?.string().orEmpty()
-                        Log.e(TAG, "BYO chat completion failed with HTTP ${resp.code}")
-                        val msg = runCatching {
-                            JSONObject(raw).optJSONObject("error")?.optString("message")
-                        }.getOrNull().orEmpty()
-                        throw IllegalStateException(
-                            "BYO API error (HTTP ${resp.code})${if (msg.isNotBlank()) ": $msg" else ""}"
-                        )
+            for (attempt in 1..maxAttempts) {
+                currentCoroutineContext().ensureActive()
+                val call = client.newCall(request)
+                activeStreamCall.set(call)
+                val completionHandle = currentCoroutineContext().job.invokeOnCompletion { cause ->
+                    if (cause != null) {
+                        call.cancel()
                     }
+                }
+                var shouldRetryAfterDelayMs: Long? = null
 
-                    val contentType = resp.header("Content-Type").orEmpty().lowercase()
-                    val body = resp.body ?: throw IllegalStateException("BYO endpoint returned an empty body.")
-
-                    if (contentType.contains("application/json") && !contentType.contains("event-stream")) {
-                        val raw = body.string()
-                        val content = JSONObject(raw)
-                            .optJSONArray("choices")
-                            ?.optJSONObject(0)
-                            ?.optJSONObject("message")
-                            ?.optString("content")
-                            .orEmpty()
-                            .trim()
-                        if (content.isNotBlank()) {
-                            output.append(content)
-                            onToken(content)
-                        }
-                    } else {
-                        val source = body.source()
-                        while (!source.exhausted()) {
-                            currentCoroutineContext().ensureActive()
-                            val line = source.readUtf8Line() ?: break
-                            val trimmed = line.trim()
-                            if (trimmed.isEmpty() || trimmed.startsWith(":")) continue
-
-                            val payload = if (trimmed.startsWith("data:")) {
-                                trimmed.removePrefix("data:").trim()
-                            } else if (trimmed.startsWith("{")) {
-                                trimmed
-                            } else {
-                                continue
+                try {
+                    call.execute().use { resp ->
+                        if (!resp.isSuccessful) {
+                            val retryDelay = computeRetryDelayMs(resp.code, resp.header("Retry-After"), attempt, maxAttempts)
+                            if (retryDelay != null && output.isEmpty()) {
+                                shouldRetryAfterDelayMs = retryDelay
+                                return@use
                             }
+                            val raw = resp.body?.string().orEmpty()
+                            Log.e(TAG, "BYO chat completion failed with HTTP ${resp.code}")
+                            val msg = parseApiErrorMessage(raw)
+                            throw IllegalStateException(
+                                "BYO API error (HTTP ${resp.code})${if (msg.isNotBlank()) ": $msg" else ""}"
+                            )
+                        }
 
-                            if (payload == "[DONE]") break
+                        val contentType = resp.header("Content-Type").orEmpty().lowercase()
+                        val body = resp.body ?: throw IllegalStateException("BYO endpoint returned an empty body.")
 
-                            val parsed = runCatching { JSONObject(payload) }.getOrNull() ?: continue
-                            val choice = parsed.optJSONArray("choices")?.optJSONObject(0) ?: continue
-                            val delta = choice.optJSONObject("delta")?.optString("content")
-                                ?.takeIf { it.isNotEmpty() }
-                                ?: choice.optJSONObject("message")?.optString("content")
+                        if (contentType.contains("application/json") && !contentType.contains("event-stream")) {
+                            val raw = body.string()
+                            val parsed = JSONObject(raw)
+                            val choice = parsed.optJSONArray("choices")?.optJSONObject(0)
+                            val msgObj = choice?.optJSONObject("message")
+                            val content = msgObj?.optString("content").orEmpty().trim()
+                            if (choice?.optString("finish_reason") == "length") hitLengthLimit = true
+                            if (!msgObj?.optString("reasoning").isNullOrBlank() ||
+                                !msgObj?.optString("reasoning_content").isNullOrBlank()
+                            ) {
+                                sawReasoningTokens = true
+                            }
+                            if (content.isNotBlank()) {
+                                output.append(content)
+                                onToken(content)
+                            }
+                        } else {
+                            val source = body.source()
+                            while (!source.exhausted()) {
+                                currentCoroutineContext().ensureActive()
+                                val line = source.readUtf8Line() ?: break
+                                val trimmed = line.trim()
+                                if (trimmed.isEmpty() || trimmed.startsWith(":")) continue
+
+                                val payload = if (trimmed.startsWith("data:")) {
+                                    trimmed.removePrefix("data:").trim()
+                                } else if (trimmed.startsWith("{")) {
+                                    trimmed
+                                } else {
+                                    continue
+                                }
+
+                                if (payload == "[DONE]") break
+
+                                val parsed = runCatching { JSONObject(payload) }.getOrNull() ?: continue
+                                val choice = parsed.optJSONArray("choices")?.optJSONObject(0) ?: continue
+                                if (choice.optString("finish_reason") == "length") hitLengthLimit = true
+
+                                val deltaObj = choice.optJSONObject("delta")
+                                val msgObj = choice.optJSONObject("message")
+                                if (!deltaObj?.optString("reasoning").isNullOrBlank() ||
+                                    !deltaObj?.optString("reasoning_content").isNullOrBlank()
+                                ) {
+                                    sawReasoningTokens = true
+                                }
+
+                                val delta = deltaObj?.optString("content")
                                     ?.takeIf { it.isNotEmpty() }
+                                    ?: msgObj?.optString("content")
+                                        ?.takeIf { it.isNotEmpty() }
 
-                            if (!delta.isNullOrEmpty()) {
-                                output.append(delta)
-                                onToken(delta)
+                                if (!delta.isNullOrEmpty()) {
+                                    output.append(delta)
+                                    onToken(delta)
+                                }
                             }
                         }
                     }
+                } catch (ce: CancellationException) {
+                    call.cancel()
+                    throw ce
+                } catch (ioe: IOException) {
+                    if (call.isCanceled()) {
+                        throw CancellationException("Generation canceled by user", ioe)
+                    }
+                    if (attempt < maxAttempts && output.isEmpty()) {
+                        shouldRetryAfterDelayMs = 800L * attempt
+                    } else {
+                        throw ioe
+                    }
+                } finally {
+                    completionHandle.dispose()
+                    activeStreamCall.compareAndSet(call, null)
                 }
-            } catch (ce: CancellationException) {
-                call.cancel()
-                throw ce
-            } catch (ioe: IOException) {
-                if (call.isCanceled()) {
-                    throw CancellationException("Generation canceled by user", ioe)
-                }
-                throw ioe
-            } finally {
-                completionHandle.dispose()
-                activeStreamCall.compareAndSet(call, null)
-            }
 
-            if (call.isCanceled()) {
-                throw CancellationException("Generation canceled by user")
+                if (call.isCanceled()) {
+                    throw CancellationException("Generation canceled by user")
+                }
+
+                val retryWait = shouldRetryAfterDelayMs
+                if (retryWait != null) {
+                    delay(retryWait)
+                    continue
+                }
+                break
             }
 
             val finalContent = output.toString().trim()
             if (finalContent.isBlank()) {
+                if (sawReasoningTokens || hitLengthLimit) {
+                    throw IllegalStateException(
+                        "This cloud model spent its token limit on internal reasoning without emitting summary text. Switch to a standard non-reasoning model in Settings → Cloud."
+                    )
+                }
                 throw IllegalStateException("BYO endpoint returned an empty completion.")
             }
             Result.success(finalContent)
@@ -305,14 +351,15 @@ class ByoApiClient : ByoCatalogGateway {
         baseUrl: String,
         modelId: String,
         apiKey: String,
-        wavFile: File
+        wavFile: File,
+        prompt: String? = null
     ): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val validBase = validateEndpointUrl(baseUrl)
             require(modelId.isNotBlank()) { "Specify a BYO Whisper model ID." }
             require(wavFile.exists() && wavFile.length() > 44L) { "Audio segment file is empty." }
 
-            val multipart = MultipartBody.Builder()
+            val multipartBuilder = MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
                 .addFormDataPart(
                     "file",
@@ -321,23 +368,82 @@ class ByoApiClient : ByoCatalogGateway {
                 )
                 .addFormDataPart("model", modelId.trim())
                 .addFormDataPart("response_format", "json")
-                .build()
 
-            withTimeout(60_000L) {
-                val reqBuilder = Request.Builder()
-                    .url("$validBase/audio/transcriptions")
-                    .post(multipart)
-                if (apiKey.isNotBlank()) {
-                    reqBuilder.addHeader("Authorization", "Bearer $apiKey")
-                }
-                client.newCall(reqBuilder.build()).execute().use { resp ->
-                    val raw = resp.body?.string().orEmpty()
-                    if (!resp.isSuccessful) {
-                        throw IllegalStateException("BYO transcription failed (HTTP ${resp.code})")
+            val cleanPrompt = prompt?.trim()?.take(220)
+            if (!cleanPrompt.isNullOrEmpty()) {
+                multipartBuilder.addFormDataPart("prompt", cleanPrompt)
+            }
+            val multipart = multipartBuilder.build()
+
+            val reqBuilder = Request.Builder()
+                .url("$validBase/audio/transcriptions")
+                .post(multipart)
+            if (apiKey.isNotBlank()) {
+                reqBuilder.addHeader("Authorization", "Bearer $apiKey")
+            }
+            val request = reqBuilder.build()
+            val maxAttempts = 3
+
+            for (attempt in 1..maxAttempts) {
+                currentCoroutineContext().ensureActive()
+                var retryWaitMs: Long? = null
+                try {
+                    val resultText = withTimeout(60_000L) {
+                        client.newCall(request).execute().use { resp ->
+                            val raw = resp.body?.string().orEmpty()
+                            if (!resp.isSuccessful) {
+                                val retryDelay = computeRetryDelayMs(resp.code, resp.header("Retry-After"), attempt, maxAttempts)
+                                if (retryDelay != null) {
+                                    retryWaitMs = retryDelay
+                                    return@use null
+                                }
+                                val detail = parseApiErrorMessage(raw)
+                                throw IllegalStateException(
+                                    "BYO transcription failed (HTTP ${resp.code})${if (detail.isNotBlank()) ": $detail" else ""}"
+                                )
+                            }
+                            JSONObject(raw).optString("text").trim()
+                        }
                     }
-                    JSONObject(raw).optString("text").trim()
+                    if (retryWaitMs != null) {
+                        delay(retryWaitMs)
+                        continue
+                    }
+                    return@withContext Result.success(resultText.orEmpty())
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (ioe: IOException) {
+                    if (attempt < maxAttempts) {
+                        delay(900L * attempt)
+                        continue
+                    }
+                    throw ioe
                 }
             }
+            Result.failure(IllegalStateException("BYO transcription failed after $maxAttempts attempts."))
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
+
+    private fun computeRetryDelayMs(
+        httpCode: Int,
+        retryAfterHeader: String?,
+        attempt: Int,
+        maxAttempts: Int
+    ): Long? {
+        if (attempt >= maxAttempts) return null
+        if (httpCode != 429 && httpCode != 502 && httpCode != 503 && httpCode != 504) return null
+        val headerSeconds = retryAfterHeader?.trim()?.toLongOrNull()
+        if (headerSeconds != null && headerSeconds in 1L..10L) {
+            return headerSeconds * 1000L
+        }
+        return if (httpCode == 429) 1_500L * attempt else 800L * attempt
+    }
+
+    private fun parseApiErrorMessage(raw: String): String = runCatching {
+        JSONObject(raw).optJSONObject("error")?.optString("message").orEmpty().trim()
+    }.getOrDefault("")
 }

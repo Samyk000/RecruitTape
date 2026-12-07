@@ -13,12 +13,24 @@ interface MeetingDao {
     fun observeAllMeetings(): Flow<List<MeetingEntity>>
 
     @Query(
+        "SELECT * FROM meetings " +
+            "WHERE title LIKE '%' || :query || '%' " +
+            "OR id IN (" +
+            "  SELECT t.meetingId FROM transcript_segments t " +
+            "  JOIN transcript_fts f ON f.rowid = t.id " +
+            "  WHERE f.text MATCH :ftsQuery" +
+            ") " +
+            "ORDER BY createdAt DESC"
+    )
+    fun searchMeetingsFts(query: String, ftsQuery: String): Flow<List<MeetingEntity>>
+
+    @Query(
         "SELECT DISTINCT m.* FROM meetings m " +
             "LEFT JOIN transcript_segments t ON t.meetingId = m.id " +
             "WHERE m.title LIKE '%' || :query || '%' OR t.text LIKE '%' || :query || '%' " +
             "ORDER BY m.createdAt DESC"
     )
-    fun searchMeetings(query: String): Flow<List<MeetingEntity>>
+    fun searchMeetingsLike(query: String): Flow<List<MeetingEntity>>
 
     @Query("SELECT * FROM meetings WHERE id = :id")
     fun observeMeeting(id: Long): Flow<MeetingEntity?>

@@ -47,10 +47,10 @@ enum class AppThemeMode(val label: String) {
 }
 
 enum class AppAccentColor(val label: String) {
-    STUDIO_RED("Crimson"),
+    STUDIO_RED("Blood"),
     SMOKY_BLUE("Cobalt"),
     LIME_GREEN("Emerald"),
-    SUBTLE_ORANGE("Amber"),
+    SUBTLE_ORANGE("Yellow"),
     ROYAL_VIOLET("Violet"),
     TEAL_CYAN("Off White")
 }
@@ -72,6 +72,7 @@ data class AppSettings(
     val selectedLocalLlmModelId: String = "",
     val byoBaseUrl: String = "https://openrouter.ai/api/v1",
     val byoModelId: String = "openai/gpt-4o-mini",
+    val byoModelContextLength: Int = 0,
     val byoSttBaseUrl: String = "https://api.openai.com/v1",
     val byoSttModelId: String = "whisper-1",
     val hasByoApiKey: Boolean = false,
@@ -157,6 +158,7 @@ class SettingsRepository(private val context: Context) : AppSettingsStore {
         val SELECTED_LOCAL_LLM_MODEL_ID = stringPreferencesKey("selected_local_llm_model_id")
         val BYO_BASE_URL = stringPreferencesKey("byo_base_url")
         val BYO_MODEL_ID = stringPreferencesKey("byo_model_id")
+        val BYO_MODEL_CONTEXT_LENGTH = intPreferencesKey("byo_model_context_length")
         val BYO_STT_BASE_URL = stringPreferencesKey("byo_stt_base_url")
         val BYO_STT_MODEL_ID = stringPreferencesKey("byo_stt_model_id")
         val BYO_API_KEY_ENC = stringPreferencesKey("byo_api_key_enc")
@@ -188,6 +190,7 @@ class SettingsRepository(private val context: Context) : AppSettingsStore {
             selectedLocalLlmModelId = prefs[Keys.SELECTED_LOCAL_LLM_MODEL_ID] ?: "",
             byoBaseUrl = prefs[Keys.BYO_BASE_URL] ?: "https://openrouter.ai/api/v1",
             byoModelId = prefs[Keys.BYO_MODEL_ID] ?: "openai/gpt-4o-mini",
+            byoModelContextLength = prefs[Keys.BYO_MODEL_CONTEXT_LENGTH] ?: 0,
             byoSttBaseUrl = prefs[Keys.BYO_STT_BASE_URL] ?: "https://api.openai.com/v1",
             byoSttModelId = prefs[Keys.BYO_STT_MODEL_ID] ?: "whisper-1",
             hasByoApiKey = !prefs[Keys.BYO_API_KEY_ENC].isNullOrBlank(),
@@ -208,7 +211,7 @@ class SettingsRepository(private val context: Context) : AppSettingsStore {
             readingTextScale = prefs[Keys.READING_TEXT_SCALE]?.let { runCatching { ReadingTextScale.valueOf(it) }.getOrNull() }
                 ?: ReadingTextScale.DEFAULT,
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
-            smoothAnimations = prefs[Keys.SMOOTH_ANIMATIONS] ?: true
+            smoothAnimations = true
         )
     }.shareIn(repoScope, SharingStarted.Eagerly, replay = 1)
 
@@ -303,6 +306,10 @@ class SettingsRepository(private val context: Context) : AppSettingsStore {
 
     override suspend fun setSmoothAnimations(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.SMOOTH_ANIMATIONS] = enabled }
+    }
+
+    override suspend fun setByoModelContextLength(contextLength: Int) {
+        context.settingsDataStore.edit { it[Keys.BYO_MODEL_CONTEXT_LENGTH] = contextLength.coerceAtLeast(0) }
     }
 
     override suspend fun saveByoConfig(

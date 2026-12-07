@@ -80,6 +80,7 @@ interface AppSettingsStore {
     suspend fun setReadingTextScale(scale: ReadingTextScale)
     suspend fun setHapticsEnabled(enabled: Boolean)
     suspend fun setSmoothAnimations(enabled: Boolean)
+    suspend fun setByoModelContextLength(contextLength: Int) {}
     suspend fun saveByoConfig(
         baseUrl: String,
         modelId: String,

@@ -3,48 +3,48 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // =============================================================================
-// Hairline Matte Graphite Dark — Architectural Carbon & Chalk Palette
+// Smoked Carbon Hardware Dark — Warm Instrument Slate & Pure White Ink
 // =============================================================================
-val ObsidianCanvas = Color(0xFF0B0C0F)
-val ObsidianSurface = Color(0xFF13151A)
-val ObsidianSurfaceElevated = Color(0xFF171A21)
-val ObsidianSurfaceVariant = Color(0xFF1C2028)
-val ObsidianHairline = Color(0xFF262A33)       // Precision smoked-chalk 1dp hairline
-val ObsidianHairlineStrong = Color(0xFF383E4B) // Crisp elevated structural hairline
-val ObsidianSpecularTop = Color(0xFF2F3440)    // Subtle top architectural edge
-val ObsidianSpecularBottom = Color(0xFF20242C) // Quiet bottom edge
-val ObsidianDockRimTop = Color(0xFF363C49)     // Precision upper dock rim
-val ObsidianDockRimBottom = Color(0xFF22262F)  // Quiet receding lower dock rim
+val ObsidianCanvas = Color(0xFF0E0D0C)
+val ObsidianSurface = Color(0xFF181614)
+val ObsidianSurfaceElevated = Color(0xFF1E1B18)
+val ObsidianSurfaceVariant = Color(0xFF23201D)
+val ObsidianHairline = Color(0x14FFFFFF)       // Quiet 8% hairline divider
+val ObsidianHairlineStrong = Color(0x26FFFFFF) // Crisp 15% interactive rim
+val ObsidianSpecularTop = Color(0x1AFFFFFF)    // Subtle 10% top hardware highlight
+val ObsidianSpecularBottom = Color(0x0DFFFFFF) // Quiet bottom edge
+val ObsidianDockRimTop = Color(0x24FFFFFF)     // Precision upper dock rim
+val ObsidianDockRimBottom = Color(0x12FFFFFF)  // Receding lower dock rim
 
 val WarmIvoryInk = Color(0xFFFFFFFF)
-val SilverGraphite = Color(0xFFA8AEBC)
+val SilverGraphite = Color(0xFFA8A29A)
 
 // =============================================================================
-// Hairline Alabaster Paper Light — Architectural Ink & Paper Palette
+// Warm Studio Paper Light — Archival Cotton & Pure Black Ink
 // =============================================================================
-val ArchivalPaper = Color(0xFFFAF9F6)
+val ArchivalPaper = Color(0xFFF6F4EF)
 val CottonWhite = Color(0xFFFFFFFF)
-val SoftLinen = Color(0xFFF2F0EB)
-val WarmStone = Color(0xFFE4E2DC)
-val WarmStoneDark = Color(0xFFCFCBC2)
-val LightSpecularTop = Color(0xFFE6E4DE)
-val LightSpecularBottom = Color(0xFFDAD7CF)
+val SoftLinen = Color(0xFFEDEAE2)
+val WarmStone = Color(0x14000000)            // Quiet 8% hairline divider
+val WarmStoneDark = Color(0x24000000)        // Crisp 14% interactive rim
+val LightSpecularTop = Color(0x1A000000)
+val LightSpecularBottom = Color(0x0F000000)
 
 val CharcoalInk = Color(0xFF000000)
-val SlateGraphite = Color(0xFF4B505B)
-val MutedStone = Color(0xFF6E7480)
+val SlateGraphite = Color(0xFF4B4843)
+val MutedStone = Color(0xFF6B665F)
 
 // =============================================================================
 // 6 Curated Studio Accent Signals (Crisp Light & Dark Contrast + Rich Tints)
 // =============================================================================
 
-// 1. Crimson (Signature signal crimson)
-val CrimsonGlowDark = Color(0xFFFF4566)
-val CrimsonGlowDarkContainer = Color(0xFF33151D)
-val CrimsonGlowLight = Color(0xFFD91F45)
-val CrimsonGlowLightContainer = Color(0xFFFDECEF)
-val CrimsonAuroraB = Color(0xFFE14E79)
-val CrimsonAuroraC = Color(0xFFFF6E5E)
+// 1. Blood (Deep blood red paired with crisp white)
+val CrimsonGlowDark = Color(0xFFD62E3E)
+val CrimsonGlowDarkContainer = Color(0xFF331115)
+val CrimsonGlowLight = Color(0xFFA61221)
+val CrimsonGlowLightContainer = Color(0xFFFCF2F3)
+val CrimsonAuroraB = Color(0xFFE04856)
+val CrimsonAuroraC = Color(0xFFFAF6F6)
 
 // 2. Emerald (Precision studio emerald)
 val ElectricLimeDark = Color(0xFF2DD48C)
@@ -62,13 +62,13 @@ val CobaltPulseLightContainer = Color(0xFFEAF1FE)
 val CobaltAuroraB = Color(0xFF7B6EF6)
 val CobaltAuroraC = Color(0xFF38BDF8)
 
-// 4. Amber (Warm studio amber)
-val AmberSparkDark = Color(0xFFFFA238)
-val AmberSparkDarkContainer = Color(0xFF33210E)
-val AmberSparkLight = Color(0xFFD95B16)
-val AmberSparkLightContainer = Color(0xFFFEF2E8)
-val AmberAuroraB = Color(0xFFF5B731)
-val AmberAuroraC = Color(0xFFFF5E6C)
+// 4. Yellow (Light smooth butter yellow)
+val AmberSparkDark = Color(0xFFF3D56E)
+val AmberSparkDarkContainer = Color(0xFF312A12)
+val AmberSparkLight = Color(0xFFEBC546)
+val AmberSparkLightContainer = Color(0xFFFDF8E4)
+val AmberAuroraB = Color(0xFFF7E08E)
+val AmberAuroraC = Color(0xFFFFEEB0)
 
 // 5. Violet (Royal editorial violet)
 val RoyalVioletDark = Color(0xFFA77BFF)

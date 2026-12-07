@@ -317,10 +317,34 @@ class ModelsViewModel(
                 applyToVoice = applyToVoice,
                 applyToLlm = applyToLlm
             )
+            val catalogCtx = _openRouterModels.value
+                .firstOrNull { it.id.equals(cleanModel, ignoreCase = true) }
+                ?.contextLength
+            val inferredCtx = catalogCtx ?: inferCloudModelContextLength(cleanBase, cleanModel)
+            settingsRepository.setByoModelContextLength(inferredCtx)
             _feedback.value = ModelsUiFeedback(
                 bannerMessage = "Cloud BYO setup saved securely with Android Keystore."
             )
             onSaved?.invoke()
+        }
+    }
+
+    private fun inferCloudModelContextLength(baseUrl: String, modelId: String): Int {
+        val isLocal = baseUrl.startsWith("http://127.0.0.1") ||
+            baseUrl.startsWith("http://localhost") ||
+            baseUrl.startsWith("http://10.0.2.2")
+        if (isLocal) return 0
+        val lower = modelId.lowercase()
+        return when {
+            lower.contains("gemini-2") || lower.contains("gemini-1.5") -> 1_000_000
+            lower.contains("claude-") ||
+                lower.contains("gpt-4o") ||
+                lower.contains("gpt-4.1") ||
+                lower.contains("gpt-5") ||
+                lower.contains("llama-3.3") ||
+                lower.contains("llama-3.1") ||
+                lower.contains("qwen") -> 128_000
+            else -> 0
         }
     }
 

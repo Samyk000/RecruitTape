@@ -114,8 +114,8 @@ internal fun LocalModelsTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             SettingsSectionHeading(
@@ -138,7 +138,7 @@ internal fun LocalModelsTab(
         }
 
         item {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             SettingsSectionHeading(
                 icon = Icons.Outlined.Psychology,
                 title = "Language Models (LLM)",
@@ -168,12 +168,12 @@ internal fun SettingsSectionHeading(
     title: String,
     subtitle: String
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = RecruitTapeTokens.colors.studioAccent,
+                tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(8.dp))
@@ -213,8 +213,8 @@ internal fun CloudByoTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             EditorialCard {
@@ -347,8 +347,8 @@ internal fun CloudByoTab(
                     onSttBaseUrlChange = { byoSttUrl = it }
                 )
 
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
                         onClick = {
                             onSaveByo(
@@ -360,6 +360,7 @@ internal fun CloudByoTab(
                             )
                             apiKeyDraft = ""
                         },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
@@ -370,6 +371,8 @@ internal fun CloudByoTab(
                     OutlinedButton(
                         onClick = { onTestConnection(byoBaseUrl, apiKeyDraft) },
                         enabled = !testingConnection,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, RecruitTapeTokens.colors.hairlineStrong),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)

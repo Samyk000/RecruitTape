@@ -79,7 +79,11 @@ class MeetingProcessor(
                 decoded
             }
 
+            // Resolve active transcription engine before chunking so Cloud STT batches fewer, longer clips
             val settings = settingsRepository.getCurrentSettings()
+            val useLocal = settings.sttMode == InferenceEngineMode.LOCAL_ON_DEVICE
+            val byoKey = if (!useLocal) settingsRepository.getDecryptedByoApiKey() else ""
+
             repository.updateMeetingProcessingState(
                 meetingId,
                 MeetingProcessingState.TRANSCRIBING,
@@ -91,12 +95,9 @@ class MeetingProcessor(
             val rawVad = repository.getVadSegments(meetingId)
             val speechChunks = buildTranscriptionChunks(
                 vadWindows = rawVad.map { VadWindow(it.startMs, it.endMs, it.avgRmsDb, it.isBookmarked) },
-                totalDurationMs = meeting.durationMs
+                totalDurationMs = meeting.durationMs,
+                maxChunkMs = if (useLocal) 14_000L else 42_000L
             )
-
-            // Resolve active transcription engine from user selection
-            val useLocal = settings.sttMode == InferenceEngineMode.LOCAL_ON_DEVICE
-            val byoKey = if (!useLocal) settingsRepository.getDecryptedByoApiKey() else ""
             var activeLocalVoiceKind: String? = null
 
             if (useLocal) {
@@ -171,6 +172,10 @@ class MeetingProcessor(
                 if (!sliced) return@forEachIndexed
 
                 try {
+                    if (!useLocal || activeLocalVoiceKind != ModelKind.PARAKEET_ONNX) {
+                        // Parakeet boosts inside float reader; apply the same soft far-field leveling for Whisper & Cloud
+                        WavFileWriter.normalizeQuiet16kMonoWavInPlace(sliceFile)
+                    }
                     val text = if (useLocal) {
                         if (activeLocalVoiceKind == ModelKind.PARAKEET_ONNX) {
                             localBridge.transcribeWavWithParakeet(sliceFile.absolutePath).getOrThrow()
@@ -186,7 +191,8 @@ class MeetingProcessor(
                             baseUrl = settings.byoSttBaseUrl,
                             modelId = settings.byoSttModelId,
                             apiKey = byoKey,
-                            wavFile = sliceFile
+                            wavFile = sliceFile,
+                            prompt = rollingWhisperPrompt
                         ).getOrThrow()
                     }
 
@@ -281,18 +287,20 @@ class MeetingProcessor(
      */
     private fun buildTranscriptionChunks(
         vadWindows: List<VadWindow>,
-        totalDurationMs: Long
+        totalDurationMs: Long,
+        maxChunkMs: Long = 14_000L
     ): List<VadWindow> {
         val vadCoveredMs = vadWindows.sumOf { (it.endMs - it.startMs).coerceAtLeast(0L) }
         val vadLikelyMissedQuietAudio = totalDurationMs >= 3_000L &&
             (vadWindows.isEmpty() || vadCoveredMs < totalDurationMs * 0.25)
 
+        val fallbackSliceMs = if (maxChunkMs > 20_000L) 30_000L else 12_000L
         if (vadLikelyMissedQuietAudio) {
-            // Full coverage fallback: transcribe the entire recording in 12-second windows so zero laptop words are lost
+            // Full coverage fallback: transcribe the entire recording cleanly so zero laptop words are lost
             val chunks = mutableListOf<VadWindow>()
             var pos = 0L
             while (pos < totalDurationMs) {
-                val end = (pos + 12_000L).coerceAtMost(totalDurationMs)
+                val end = (pos + fallbackSliceMs).coerceAtMost(totalDurationMs)
                 if (end - pos >= 400L) {
                     chunks.add(VadWindow(pos, end, -34f))
                 }
@@ -301,6 +309,7 @@ class MeetingProcessor(
             return chunks
         }
 
+        val maxMergeGapMs = if (maxChunkMs > 20_000L) 1_100L else 750L
         val merged = mutableListOf<VadWindow>()
         var currentStart = vadWindows.first().startMs
         var currentEnd = vadWindows.first().endMs
@@ -310,7 +319,7 @@ class MeetingProcessor(
             val next = vadWindows[i]
             val gap = next.startMs - currentEnd
             val combinedLen = next.endMs - currentStart
-            if (gap <= 750L && combinedLen <= 14_000L) {
+            if (gap <= maxMergeGapMs && combinedLen <= maxChunkMs) {
                 currentEnd = maxOf(currentEnd, next.endMs)
             } else {
                 merged.add(VadWindow(currentStart, currentEnd, currentDb))
@@ -321,16 +330,16 @@ class MeetingProcessor(
         }
         merged.add(VadWindow(currentStart, currentEnd, currentDb))
 
-        // Gently slice any single continuous speech block longer than 14s so ASR never clips words
+        // Gently slice any single continuous speech block exceeding maxChunkMs
         val bounded = mutableListOf<VadWindow>()
         for (win in merged) {
             val len = win.endMs - win.startMs
-            if (len <= 14_000L) {
+            if (len <= maxChunkMs) {
                 bounded.add(win)
             } else {
                 var pos = win.startMs
                 while (pos < win.endMs) {
-                    val end = (pos + 12_000L).coerceAtMost(win.endMs)
+                    val end = (pos + fallbackSliceMs).coerceAtMost(win.endMs)
                     if (end - pos >= 350L) {
                         bounded.add(VadWindow(pos, end, win.avgRmsDb))
                     }

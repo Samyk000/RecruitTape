@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +54,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,7 +70,6 @@ import androidx.compose.material3.FilterChipDefaults
 import com.example.audio.formatDurationClock
 import com.example.data.MeetingEntity
 import com.example.data.MeetingProcessingState
-import com.example.ui.components.ArchiveTapeIsoFigure
 import com.example.ui.components.ConfirmDestructiveDialog
 import com.example.ui.components.EditorialBadge
 import com.example.ui.components.EditorialCard
@@ -122,7 +127,7 @@ fun MeetingsScreen(
     val listPane: @Composable (Modifier) -> Unit = { paneMod ->
         Column(modifier = paneMod.fillMaxSize()) {
             EditorialMasthead(
-                eyebrow = "MEETING ARCHIVE · ${meetings.size} RECORDINGS",
+                eyebrow = "Meeting archive · ${meetings.size} recordings",
                 title = "Meetings"
             )
 
@@ -130,14 +135,14 @@ fun MeetingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = viewModel::updateSearchQuery,
                     placeholder = { Text("Search recordings…") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -176,6 +181,7 @@ fun MeetingsScreen(
                     FilterChip(
                         selected = filterMode == "ALL",
                         onClick = { filterMode = "ALL" },
+                        shape = RoundedCornerShape(8.dp),
                         colors = chipColors,
                         border = if (filterMode == "ALL") chipBorderSelected else chipBorderIdle,
                         label = { Text("All (${meetings.size})", maxLines = 1, softWrap = false) }
@@ -183,6 +189,7 @@ fun MeetingsScreen(
                     FilterChip(
                         selected = filterMode == "SUMMARIZED",
                         onClick = { filterMode = "SUMMARIZED" },
+                        shape = RoundedCornerShape(8.dp),
                         colors = chipColors,
                         border = if (filterMode == "SUMMARIZED") chipBorderSelected else chipBorderIdle,
                         label = { Text("Summarized", maxLines = 1, softWrap = false) }
@@ -190,6 +197,7 @@ fun MeetingsScreen(
                     FilterChip(
                         selected = filterMode == "READY",
                         onClick = { filterMode = "READY" },
+                        shape = RoundedCornerShape(8.dp),
                         colors = chipColors,
                         border = if (filterMode == "READY") chipBorderSelected else chipBorderIdle,
                         label = { Text("Transcribed", maxLines = 1, softWrap = false) }
@@ -197,6 +205,7 @@ fun MeetingsScreen(
                     FilterChip(
                         selected = filterMode == "UNPROCESSED",
                         onClick = { filterMode = "UNPROCESSED" },
+                        shape = RoundedCornerShape(8.dp),
                         colors = chipColors,
                         border = if (filterMode == "UNPROCESSED") chipBorderSelected else chipBorderIdle,
                         label = { Text("Recorded", maxLines = 1, softWrap = false) }
@@ -208,46 +217,25 @@ fun MeetingsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     EditorialCard {
                         if (meetings.isEmpty()) {
-                            Surface(
+                            PocketCassetteEmptyIllustration(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(172.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.background,
-                                border = BorderStroke(1.dp, RecruitTapeTokens.colors.hairline)
-                            ) {
-                                Box(modifier = Modifier.fillMaxSize()) {
-                                    ArchiveTapeIsoFigure(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(top = 12.dp)
-                                    )
-                                    Text(
-                                        text = "ARCHIVE TAPE · TOUCH & TILT",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = TelemetryMonoFamily
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier
-                                            .align(Alignment.TopStart)
-                                            .padding(horizontal = 12.dp, vertical = 9.dp)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(14.dp))
+                                    .height(136.dp)
+                            )
+                            Spacer(Modifier.height(16.dp))
                         } else {
                             Icon(
                                 imageVector = Icons.Outlined.MicNone,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.size(30.dp)
+                                modifier = Modifier.size(28.dp)
                             )
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(12.dp))
                         }
                         Text(
                             text = if (meetings.isEmpty()) "No recordings yet" else "No matching meetings",
@@ -265,10 +253,10 @@ fun MeetingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (meetings.isEmpty()) {
-                            Spacer(Modifier.height(14.dp))
+                            Spacer(Modifier.height(16.dp))
                             Button(
                                 onClick = onNavigateToRecord,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = RecruitTapeTokens.colors.studioAccent,
                                     contentColor = RecruitTapeTokens.colors.onStudioAccent
@@ -285,8 +273,8 @@ fun MeetingsScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(filteredMeetings, key = { it.id }) { meeting ->
                         MeetingArchiveCard(
@@ -385,30 +373,35 @@ private fun MeetingArchiveCard(
         SimpleDateFormat("MMM d, yyyy · HH:mm", Locale.getDefault()).format(Date(meeting.createdAt))
     }
 
-    val (statusLabel, statusFg, statusBg) = when {
+    val (statusLabel, railColor, statusFg, statusBg) = when {
         meeting.processingState == MeetingProcessingState.TRANSCRIBING ||
-            meeting.processingState == MeetingProcessingState.DIARIZING -> Triple(
-            "PROCESSING",
+            meeting.processingState == MeetingProcessingState.DIARIZING -> listOf(
+            "Processing",
+            RecruitTapeTokens.colors.modifiedInk,
             RecruitTapeTokens.colors.modifiedInk,
             RecruitTapeTokens.colors.modifiedContainer
         )
-        meeting.processingState == MeetingProcessingState.ERROR -> Triple(
-            "RETRY NEEDED",
+        meeting.processingState == MeetingProcessingState.ERROR -> listOf(
+            "Retry needed",
+            RecruitTapeTokens.colors.removedInk,
             RecruitTapeTokens.colors.removedInk,
             RecruitTapeTokens.colors.removedContainer
         )
-        hasSummary -> Triple(
-            "SUMMARIZED",
+        hasSummary -> listOf(
+            "Summarized",
             RecruitTapeTokens.colors.studioAccent,
+            MaterialTheme.colorScheme.onBackground,
             RecruitTapeTokens.colors.studioAccentContainer
         )
-        meeting.processingState == MeetingProcessingState.READY -> Triple(
-            "TRANSCRIBED",
+        meeting.processingState == MeetingProcessingState.READY -> listOf(
+            "Transcribed",
             RecruitTapeTokens.colors.speakerColors.first().first,
-            RecruitTapeTokens.colors.speakerColors.first().second
+            MaterialTheme.colorScheme.onBackground,
+            MaterialTheme.colorScheme.surfaceVariant
         )
-        else -> Triple(
-            "RECORDED",
+        else -> listOf(
+            "Recorded",
+            RecruitTapeTokens.colors.hairlineStrong,
             MaterialTheme.colorScheme.onSurfaceVariant,
             MaterialTheme.colorScheme.surfaceVariant
         )
@@ -436,7 +429,7 @@ private fun MeetingArchiveCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(IntrinsicSize.Min)
-                .padding(start = 10.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Crisp left-edge status indicator hairline rail
@@ -446,7 +439,7 @@ private fun MeetingArchiveCard(
                     .fillMaxHeight()
                     .padding(vertical = 2.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(statusFg.copy(alpha = if (isSelected) 0.95f else 0.75f))
+                    .background((railColor as androidx.compose.ui.graphics.Color).copy(alpha = if (isSelected) 0.95f else 0.78f))
             )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -462,7 +455,7 @@ private fun MeetingArchiveCard(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = dateLabel,
                             style = MaterialTheme.typography.labelSmall,
@@ -482,26 +475,122 @@ private fun MeetingArchiveCard(
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     EditorialBadge(
-                        label = statusLabel,
-                        contentColor = statusFg,
-                        containerColor = statusBg,
-                        mono = true
+                        label = statusLabel as String,
+                        contentColor = statusFg as androidx.compose.ui.graphics.Color,
+                        containerColor = statusBg as androidx.compose.ui.graphics.Color,
+                        mono = false
                     )
-                    EditorialBadge(
-                        label = formatDurationClock(meeting.durationMs),
-                        contentColor = MaterialTheme.colorScheme.onBackground,
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        mono = true
+                    Text(
+                        text = formatDurationClock(meeting.durationMs),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = TelemetryMonoFamily,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PocketCassetteEmptyIllustration(
+    modifier: Modifier = Modifier
+) {
+    val shellFill = MaterialTheme.colorScheme.surfaceVariant
+    val windowFill = MaterialTheme.colorScheme.background
+    val hairline = RecruitTapeTokens.colors.hairlineStrong
+    val accent = RecruitTapeTokens.colors.studioAccent
+    val labelInk = MaterialTheme.colorScheme.onSurfaceVariant
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cassetteW = minOf(w * 0.72f, 224.dp.toPx())
+        val cassetteH = minOf(h * 0.86f, 116.dp.toPx())
+        val left = (w - cassetteW) / 2f
+        val top = (h - cassetteH) / 2f
+        val radius = 12.dp.toPx()
+
+        // Main precision shell
+        drawRoundRect(
+            color = shellFill,
+            topLeft = Offset(left, top),
+            size = Size(cassetteW, cassetteH),
+            cornerRadius = CornerRadius(radius, radius)
+        )
+        drawRoundRect(
+            color = hairline,
+            topLeft = Offset(left, top),
+            size = Size(cassetteW, cassetteH),
+            cornerRadius = CornerRadius(radius, radius),
+            style = Stroke(width = 1.dp.toPx())
+        )
+
+        // Recessed studio label strip
+        val pad = 12.dp.toPx()
+        val labelTop = top + pad
+        val labelH = cassetteH * 0.56f
+        drawRoundRect(
+            color = windowFill,
+            topLeft = Offset(left + pad, labelTop),
+            size = Size(cassetteW - pad * 2f, labelH),
+            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+        )
+        drawRoundRect(
+            color = hairline,
+            topLeft = Offset(left + pad, labelTop),
+            size = Size(cassetteW - pad * 2f, labelH),
+            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+            style = Stroke(width = 1.dp.toPx())
+        )
+
+        // Left & right machined tape reels
+        val reelCenterY = labelTop + labelH * 0.54f
+        val reelOffset = cassetteW * 0.21f
+        val reelRadius = 11.dp.toPx()
+        listOf(w / 2f - reelOffset, w / 2f + reelOffset).forEach { cx ->
+            drawCircle(
+                color = shellFill,
+                radius = reelRadius,
+                center = Offset(cx, reelCenterY)
+            )
+            drawCircle(
+                color = hairline,
+                radius = reelRadius,
+                center = Offset(cx, reelCenterY),
+                style = Stroke(width = 1.25.dp.toPx())
+            )
+            drawCircle(
+                color = labelInk.copy(alpha = 0.7f),
+                radius = 3.5.dp.toPx(),
+                center = Offset(cx, reelCenterY)
+            )
+        }
+
+        // Studio hairline tape bridge between reels
+        drawLine(
+            color = accent.copy(alpha = 0.85f),
+            start = Offset(w / 2f - reelOffset + reelRadius, reelCenterY),
+            end = Offset(w / 2f + reelOffset - reelRadius, reelCenterY),
+            strokeWidth = 2.dp.toPx()
+        )
+
+        // Bottom head-housing trapezoid cutout line
+        val footY = top + cassetteH - 12.dp.toPx()
+        drawLine(
+            color = hairline,
+            start = Offset(w / 2f - cassetteW * 0.24f, footY),
+            end = Offset(w / 2f + cassetteW * 0.24f, footY),
+            strokeWidth = 1.5.dp.toPx()
+        )
     }
 }

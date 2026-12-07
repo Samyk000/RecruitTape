@@ -157,8 +157,8 @@ internal fun SummaryTabContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (!copyFeedback.isNullOrBlank()) {
             item {
@@ -233,20 +233,21 @@ internal fun SummaryTabContent(
                         modifier = Modifier.weight(1f)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = RecruitTapeTokens.colors.studioAccentContainer,
-                            modifier = Modifier.size(34.dp)
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, RecruitTapeTokens.colors.hairline),
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = if (isNoTemplate) Icons.Default.AutoAwesome else Icons.Outlined.Description,
                                     contentDescription = null,
-                                    tint = RecruitTapeTokens.colors.studioAccent,
+                                    tint = MaterialTheme.colorScheme.onBackground,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
                                 text = activeTemplate?.title ?: "No Template",

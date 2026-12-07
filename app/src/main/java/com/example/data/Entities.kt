@@ -2,6 +2,7 @@ package com.example.data
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Fts4
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -113,6 +114,12 @@ data class TranscriptSegmentEntity(
     val endMs: Long,
     val text: String,
     val confidence: Float = 0.9f
+)
+
+@Fts4(contentEntity = TranscriptSegmentEntity::class)
+@Entity(tableName = "transcript_fts")
+data class TranscriptFtsEntity(
+    val text: String
 )
 
 @Entity(tableName = "local_models")

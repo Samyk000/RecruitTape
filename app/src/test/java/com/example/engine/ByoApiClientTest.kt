@@ -106,6 +106,77 @@ class ByoApiClientTest {
         assertTrue(result.isFailure)
     }
 
+    @Test
+    fun `transcribeWavSegment retries transient 429 and sends prompt`() = runTest {
+        val wavFile = File(tempFolder.root, "sample.wav")
+        com.example.audio.WavFileWriter(wavFile, sampleRateHz = 16000, channels = 1).use { writer ->
+            val tone = ShortArray(1600) { 4000 }
+            writer.writeSamples(tone, tone.size)
+        }
+        var attempts = 0
+        var sawPrompt = false
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            attempts++
+            val reqBody = exchange.requestBody.use { it.readBytes().toString(Charsets.UTF_8) }
+            if (reqBody.contains("name=\"prompt\"") && reqBody.contains("Sprint review")) {
+                sawPrompt = true
+            }
+            if (attempts == 1) {
+                exchange.responseHeaders.add("Retry-After", "1")
+                val errBytes = """{"error":{"message":"rate limit"}}""".toByteArray(Charsets.UTF_8)
+                exchange.sendResponseHeaders(429, errBytes.size.toLong())
+                exchange.responseBody.use { it.write(errBytes) }
+            } else {
+                val okBytes = """{"text":"Recovered cleanly"}""".toByteArray(Charsets.UTF_8)
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(200, okBytes.size.toLong())
+                exchange.responseBody.use { it.write(okBytes) }
+            }
+        }
+        server.start()
+        try {
+            val res = client.transcribeWavSegment(
+                baseUrl = "http://127.0.0.1:${server.address.port}/v1",
+                modelId = "whisper-1",
+                apiKey = "k",
+                wavFile = wavFile,
+                prompt = "Sprint review"
+            )
+            assertTrue("Expected retry success, got ${res.exceptionOrNull()}", res.isSuccess)
+            assertEquals("Recovered cleanly", res.getOrThrow())
+            assertEquals(2, attempts)
+            assertTrue(sawPrompt)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `generateChatCompletionStream surfaces helpful error when reasoning exhausts tokens`() = runTest {
+        val ssePayload = """
+            data: {"choices":[{"delta":{"reasoning":"Thinking deeply..."},"finish_reason":"length"}]}
+
+            data: [DONE]
+        """.trimIndent() + "\n"
+        withLocalHttpServer(
+            statusLine = "HTTP/1.1 200 OK",
+            contentType = "text/event-stream",
+            body = ssePayload
+        ) { baseUrl ->
+            val result = client.generateChatCompletionStream(
+                baseUrl = baseUrl,
+                modelId = "reasoning-test",
+                apiKey = "",
+                systemPrompt = "sys",
+                userPrompt = "usr",
+                onToken = {}
+            )
+            assertTrue(result.isFailure)
+            assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("internal reasoning"))
+        }
+    }
+
     private suspend fun withLocalHttpServer(
         statusLine: String,
         contentType: String,

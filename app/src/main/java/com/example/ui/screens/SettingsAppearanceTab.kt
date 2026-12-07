@@ -55,6 +55,7 @@ import com.example.data.AppThemeMode
 import com.example.data.ReadingTextScale
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.pressScale
+import com.example.ui.theme.ObsidianCanvas
 import com.example.ui.theme.RecruitTapeTokens
 import com.example.ui.theme.previewAccentSwatchColor
 
@@ -65,8 +66,7 @@ internal fun AppearanceTab(
     onSelectThemeMode: (AppThemeMode) -> Unit,
     onSelectAccentColor: (AppAccentColor) -> Unit,
     onSelectReadingScale: (ReadingTextScale) -> Unit,
-    onToggleHaptics: (Boolean) -> Unit,
-    onToggleSmoothAnimations: (Boolean) -> Unit
+    onToggleHaptics: (Boolean) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val uiPrefs = RecruitTapeTokens.prefs
@@ -88,8 +88,8 @@ internal fun AppearanceTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             EditorialCard {
@@ -97,7 +97,7 @@ internal fun AppearanceTab(
                     Icon(
                         imageVector = if (uiPrefs.isDarkTheme) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
                         contentDescription = null,
-                        tint = RecruitTapeTokens.colors.studioAccent,
+                        tint = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(8.dp))
@@ -105,7 +105,7 @@ internal fun AppearanceTab(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Switch between Alabaster Paper light mode, Matte Graphite dark mode, or follow your phone.",
+                    text = "Switch between Warm Paper light mode, Smoked Carbon dark mode, or follow your phone.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -153,7 +153,7 @@ internal fun AppearanceTab(
                     Icon(
                         imageVector = Icons.Outlined.Palette,
                         contentDescription = null,
-                        tint = RecruitTapeTokens.colors.studioAccent,
+                        tint = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(8.dp))
@@ -167,11 +167,11 @@ internal fun AppearanceTab(
                 )
                 Spacer(Modifier.height(12.dp))
 
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppAccentColor.entries.chunked(3).forEach { rowItems ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             rowItems.forEach { accent ->
                                 val isSelected = settings.accentColor == accent
@@ -199,12 +199,12 @@ internal fun AppearanceTab(
                                 Surface(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(70.dp)
+                                        .height(72.dp)
                                         .pressScale(interaction)
                                         .testTag("accent_swatch_${accent.name.lowercase()}"),
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = tileBgColor,
-                                    border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, borderColor),
+                                    border = BorderStroke(if (isSelected) 1.25.dp else 1.dp, borderColor),
                                     interactionSource = interaction,
                                     onClick = {
                                         tick()
@@ -224,7 +224,7 @@ internal fun AppearanceTab(
                                             color = swatchColor,
                                             border = BorderStroke(
                                                 width = 1.dp,
-                                                color = if (accent == AppAccentColor.TEAL_CYAN) {
+                                                color = if (accent == AppAccentColor.TEAL_CYAN || accent == AppAccentColor.SUBTLE_ORANGE) {
                                                     RecruitTapeTokens.colors.hairlineStrong
                                                 } else {
                                                     swatchColor.copy(alpha = 0.25f)
@@ -237,7 +237,7 @@ internal fun AppearanceTab(
                                                         imageVector = Icons.Default.Check,
                                                         contentDescription = "Selected",
                                                         tint = if (accent == AppAccentColor.TEAL_CYAN) {
-                                                            Color(0xFF1A1815)
+                                                            ObsidianCanvas
                                                         } else {
                                                             RecruitTapeTokens.colors.onStudioAccent
                                                         },
@@ -271,7 +271,7 @@ internal fun AppearanceTab(
                     Icon(
                         imageVector = Icons.Outlined.FormatSize,
                         contentDescription = null,
-                        tint = RecruitTapeTokens.colors.studioAccent,
+                        tint = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(8.dp))
@@ -283,7 +283,7 @@ internal fun AppearanceTab(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     ReadingTextScale.entries.forEachIndexed { idx, scale ->
                         SegmentedButton(
@@ -300,7 +300,7 @@ internal fun AppearanceTab(
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Surface(
                     shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.background,
@@ -315,21 +315,21 @@ internal fun AppearanceTab(
                     )
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 HorizontalDivider(thickness = 1.dp, color = RecruitTapeTokens.colors.hairline)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(16.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Outlined.TouchApp,
                         contentDescription = null,
-                        tint = RecruitTapeTokens.colors.studioAccent,
+                        tint = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text(text = "Interaction & Motion", style = MaterialTheme.typography.titleMedium)
+                    Text(text = "Tactile Feedback", style = MaterialTheme.typography.titleMedium)
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -348,28 +348,6 @@ internal fun AppearanceTab(
                         checked = settings.hapticsEnabled,
                         onCheckedChange = onToggleHaptics,
                         modifier = Modifier.testTag("appearance_haptics_switch")
-                    )
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(text = "Smooth Animations", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            text = "Fluid page transitions, live pulse rings, and press micro-interactions.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = settings.smoothAnimations,
-                        onCheckedChange = onToggleSmoothAnimations,
-                        modifier = Modifier.testTag("appearance_animations_switch")
                     )
                 }
             }

@@ -158,6 +158,49 @@ class WavFileWriter(
             }
             return shorts
         }
+
+        /**
+         * Safely normalizes quiet speech inside an already-sliced 16kHz mono PCM16 WAV file in place
+         * so far-field laptop/room voices match Parakeet's 3.8x clarity boost for Whisper and Cloud STT
+         * without amplifying dead room silence or clipping loud speech.
+         */
+        fun normalizeQuiet16kMonoWavInPlace(wavFile: File): Boolean {
+            if (!wavFile.exists() || wavFile.length() <= 46L) return false
+            val raw = wavFile.readBytes()
+            val dataBytesLen = raw.size - 44
+            val sampleCount = dataBytesLen / 2
+            if (sampleCount <= 0) return false
+
+            var peak = 0f
+            var sumSq = 0.0
+            for (i in 0 until sampleCount) {
+                val lo = raw[44 + i * 2].toInt() and 0xFF
+                val hi = raw[44 + i * 2 + 1].toInt()
+                val s = ((hi shl 8) or lo).toShort().toFloat() / 32768.0f
+                val a = abs(s)
+                if (a > peak) peak = a
+                sumSq += (s * s).toDouble()
+            }
+            val rms = sqrt(sumSq / sampleCount).toFloat()
+            if (rms <= 0.002f || peak !in 0.008f..0.34f) return false
+
+            val gain = (0.68f / peak).coerceIn(1.0f, 3.8f)
+            if (gain <= 1.05f) return false
+
+            for (i in 0 until sampleCount) {
+                val lo = raw[44 + i * 2].toInt() and 0xFF
+                val hi = raw[44 + i * 2 + 1].toInt()
+                val s = ((hi shl 8) or lo).toShort().toFloat() * gain
+                val clamped = s.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                raw[44 + i * 2] = (clamped and 0xFF).toByte()
+                raw[44 + i * 2 + 1] = ((clamped ushr 8) and 0xFF).toByte()
+            }
+            FileOutputStream(wavFile).use { fos ->
+                fos.write(raw)
+                fos.flush()
+            }
+            return true
+        }
     }
 }
 

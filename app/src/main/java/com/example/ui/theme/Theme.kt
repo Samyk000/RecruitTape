@@ -1,5 +1,6 @@
 package com.example.ui.theme
 
+import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -16,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.example.data.AppAccentColor
@@ -103,7 +105,7 @@ private fun resolveAccentSpec(accentColor: AppAccentColor, isDark: Boolean): Acc
         AppAccentColor.SUBTLE_ORANGE -> if (isDark) {
             AccentSpec(AmberSparkDark, AmberSparkDarkContainer, ObsidianCanvas, AmberAuroraB, AmberAuroraC)
         } else {
-            AccentSpec(AmberSparkLight, AmberSparkLightContainer, CottonWhite, AmberAuroraB, AmberAuroraC)
+            AccentSpec(AmberSparkLight, AmberSparkLightContainer, CharcoalInk, AmberAuroraB, AmberAuroraC)
         }
         AppAccentColor.ROYAL_VIOLET -> if (isDark) {
             AccentSpec(RoyalVioletDark, RoyalVioletDarkContainer, CottonWhite, VioletAuroraB, VioletAuroraC)
@@ -118,12 +120,23 @@ private fun resolveAccentSpec(accentColor: AppAccentColor, isDark: Boolean): Acc
     }
 
 private val EditorialShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(8.dp),
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraLarge = RoundedCornerShape(24.dp)
 )
+
+/** Strictly quantized 4dp layout spacing scale. */
+object StudioSpace {
+    val xs = 4.dp
+    val sm = 8.dp
+    val md = 12.dp
+    val lg = 16.dp
+    val xl = 20.dp
+    val xxl = 24.dp
+    val section = 32.dp
+}
 
 private fun TextStyle.scaleFont(factor: Float): TextStyle =
     if (factor == 1.0f) this else copy(
@@ -134,12 +147,20 @@ private fun TextStyle.scaleFont(factor: Float): TextStyle =
 private fun scaledTypography(scale: ReadingTextScale): Typography {
     val f = scale.scaleFactor
     if (f == 1.0f) return RecruitTapeTypography
+    // Cap compact label/headline scaling so narrow pill chips & headers stay readable without clipping
+    val labelFactor = 1.0f + (f - 1.0f) * 0.5f
+    val headerFactor = 1.0f + (f - 1.0f) * 0.6f
     return RecruitTapeTypography.copy(
+        headlineSmall = RecruitTapeTypography.headlineSmall.scaleFont(headerFactor),
+        titleLarge = RecruitTapeTypography.titleLarge.scaleFont(headerFactor),
+        titleMedium = RecruitTapeTypography.titleMedium.scaleFont(f),
+        titleSmall = RecruitTapeTypography.titleSmall.scaleFont(f),
         bodyLarge = RecruitTapeTypography.bodyLarge.scaleFont(f),
         bodyMedium = RecruitTapeTypography.bodyMedium.scaleFont(f),
         bodySmall = RecruitTapeTypography.bodySmall.scaleFont(f),
-        titleMedium = RecruitTapeTypography.titleMedium.scaleFont(f),
-        titleSmall = RecruitTapeTypography.titleSmall.scaleFont(f)
+        labelLarge = RecruitTapeTypography.labelLarge.scaleFont(labelFactor),
+        labelMedium = RecruitTapeTypography.labelMedium.scaleFont(labelFactor),
+        labelSmall = RecruitTapeTypography.labelSmall.scaleFont(labelFactor)
     )
 }
 
@@ -159,8 +180,16 @@ fun RecruitTapeTheme(
         AppThemeMode.DARK -> true
     }
 
+    val context = LocalContext.current
+    val osAnimationsEnabled = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        }.getOrDefault(true)
+    }
+    val effectiveSmoothAnimations = smoothAnimations && osAnimationsEnabled
+
     val accentSpec = resolveAccentSpec(accentColor, isDark)
-    val animDuration = if (smoothAnimations) 280 else 0
+    val animDuration = if (effectiveSmoothAnimations) 280 else 0
 
     val animatedAccent by animateColorAsState(
         targetValue = accentSpec.accent,
@@ -319,13 +348,13 @@ fun RecruitTapeTheme(
         )
     }
 
-    val uiPreferences = remember(isDark, accentColor, readingTextScale, hapticsEnabled, smoothAnimations) {
+    val uiPreferences = remember(isDark, accentColor, readingTextScale, hapticsEnabled, effectiveSmoothAnimations) {
         AppUiPreferences(
             isDarkTheme = isDark,
             accentColor = accentColor,
             readingTextScale = readingTextScale,
             hapticsEnabled = hapticsEnabled,
-            smoothAnimations = smoothAnimations
+            smoothAnimations = effectiveSmoothAnimations
         )
     }
     val typography = remember(readingTextScale) { scaledTypography(readingTextScale) }

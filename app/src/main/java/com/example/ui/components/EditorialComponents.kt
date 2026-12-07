@@ -425,7 +425,7 @@ fun EditorialMasthead(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 76.dp)
+                .heightIn(min = 60.dp)
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -441,10 +441,10 @@ fun EditorialMasthead(
                         Spacer(Modifier.width(8.dp))
                     }
                     Text(
-                        text = eyebrow.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
+                        text = eyebrow,
+                        style = MaterialTheme.typography.labelMedium,
                         color = if (isLiveDotVisible) {
-                            RecruitTapeTokens.colors.studioAccent
+                            MaterialTheme.colorScheme.onBackground
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         }
@@ -513,6 +513,27 @@ fun EditorialCard(
 }
 
 @Composable
+fun StudioGroupedCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    borderColor: Color? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val colors = RecruitTapeTokens.colors
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = containerColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, borderColor ?: colors.hairline),
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp
+    ) {
+        Column(modifier = Modifier.fillMaxWidth(), content = content)
+    }
+}
+
+@Composable
 fun EditorialBadge(
     label: String,
     contentColor: Color,
@@ -522,14 +543,14 @@ fun EditorialBadge(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(6.dp),
         color = containerColor,
-        border = BorderStroke(0.85.dp, contentColor.copy(alpha = 0.24f))
+        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.16f))
     ) {
         Text(
             text = label,
             style = if (mono) {
-                MaterialTheme.typography.labelSmall
+                MaterialTheme.typography.labelSmall.copy(fontFamily = TelemetryMonoFamily)
             } else {
                 MaterialTheme.typography.labelMedium
             },
@@ -548,29 +569,30 @@ fun InlineStatusBanner(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bg = if (isError) RecruitTapeTokens.colors.removedContainer else RecruitTapeTokens.colors.studioAccentContainer
-    val fg = if (isError) RecruitTapeTokens.colors.removedInk else RecruitTapeTokens.colors.studioAccent
+    val colors = RecruitTapeTokens.colors
+    val bg = if (isError) colors.removedContainer else colors.studioAccentContainer
+    val borderInk = if (isError) colors.removedInk else colors.studioAccent
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
         color = bg,
-        border = BorderStroke(1.dp, fg.copy(alpha = 0.25f))
+        border = BorderStroke(1.dp, borderInk.copy(alpha = 0.28f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = if (isError) Icons.Outlined.ErrorOutline else Icons.Outlined.Info,
                 contentDescription = if (isError) "Error" else "Information",
-                tint = fg,
+                tint = borderInk,
                 modifier = Modifier.size(18.dp)
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodySmall,
-                color = fg,
+                color = if (isError) colors.removedInk else MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f)
             )
             IconButton(
@@ -580,7 +602,7 @@ fun InlineStatusBanner(
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = "Dismiss message",
-                    tint = fg,
+                    tint = borderInk,
                     modifier = Modifier.size(16.dp)
                 )
             }

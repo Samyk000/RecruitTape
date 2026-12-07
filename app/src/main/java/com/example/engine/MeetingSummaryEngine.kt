@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.util.Log
 import com.example.audio.formatDurationClock
+import com.example.data.AppSettings
 import com.example.data.InferenceEngineMode
 import com.example.data.LocalModelEntity
 import com.example.data.MeetingSummaryEntity
@@ -179,7 +180,7 @@ class MeetingSummaryEngine(
                 null
             }
 
-            val budget = resolveContextBudget(useLocal = useLocal, localModel = llmModel)
+            val budget = resolveContextBudget(useLocal = useLocal, localModel = llmModel, settings = settings)
             val calibration = settingsRepository.getModelSpeedCalibration(budget.modelBucket)
 
             val systemPrompt = SummaryPromptSupport.buildSummarySystemPrompt(
@@ -360,7 +361,7 @@ class MeetingSummaryEngine(
                         useLocal = useLocal,
                         systemPrompt = chunkSystem,
                         userPrompt = chunkUser,
-                        maxTokens = 340,
+                        maxTokens = if (useLocal) 420 else 680,
                         contextLength = rightSizedContext,
                         byoBaseUrl = settings.byoBaseUrl,
                         byoModelId = settings.byoModelId,
@@ -697,17 +698,42 @@ class MeetingSummaryEngine(
         }
     }
 
-    private fun resolveContextBudget(useLocal: Boolean, localModel: LocalModelEntity?): ContextBudget {
+    private fun resolveContextBudget(
+        useLocal: Boolean,
+        localModel: LocalModelEntity?,
+        settings: AppSettings
+    ): ContextBudget {
         if (!useLocal) {
-            return ContextBudget(
-                modelBucket = "cloud",
-                maxContextLength = 4096,
-                maxSinglePassChars = 36_000,
-                chunkSizeChars = 24_000,
-                singlePassMaxTokens = 960,
-                synthesisMaxTokens = 1080,
-                estimatedColdLoadSec = 0f
-            )
+            val ctx = settings.byoModelContextLength
+            return when {
+                ctx >= 64_000 -> ContextBudget(
+                    modelBucket = "cloud",
+                    maxContextLength = ctx,
+                    maxSinglePassChars = 96_000,
+                    chunkSizeChars = 48_000,
+                    singlePassMaxTokens = 1600,
+                    synthesisMaxTokens = 1800,
+                    estimatedColdLoadSec = 0f
+                )
+                ctx >= 24_000 -> ContextBudget(
+                    modelBucket = "cloud",
+                    maxContextLength = ctx,
+                    maxSinglePassChars = 48_000,
+                    chunkSizeChars = 28_000,
+                    singlePassMaxTokens = 1400,
+                    synthesisMaxTokens = 1600,
+                    estimatedColdLoadSec = 0f
+                )
+                else -> ContextBudget(
+                    modelBucket = "cloud",
+                    maxContextLength = 8192,
+                    maxSinglePassChars = 36_000,
+                    chunkSizeChars = 24_000,
+                    singlePassMaxTokens = 1280,
+                    synthesisMaxTokens = 1440,
+                    estimatedColdLoadSec = 0f
+                )
+            }
         }
 
         val totalRamGb = runCatching {

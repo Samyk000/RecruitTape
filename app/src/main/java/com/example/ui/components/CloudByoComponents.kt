@@ -144,7 +144,7 @@ fun ByoTargetOptionRow(
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
             ByoTargetOptionCard(
@@ -199,12 +199,12 @@ private fun ByoTargetOptionCard(
     Surface(
         onClick = onClick,
         interactionSource = interaction,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(8.dp),
         color = bgColor,
-        border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
-        shadowElevation = if (selected) 1.dp else 0.dp,
+        border = BorderStroke(if (selected) 1.25.dp else 1.dp, borderColor),
+        shadowElevation = 0.dp,
         modifier = modifier
-            .height(50.dp)
+            .height(48.dp)
             .pressScale(interaction)
     ) {
         Row(
@@ -259,7 +259,7 @@ fun ByoSingleLinePresetRow(
 
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(if (presets.size <= 3) 8.dp else 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         presets.forEach { preset ->
@@ -282,9 +282,9 @@ fun ByoSingleLinePresetRow(
                     onSelectPreset(preset)
                 },
                 interactionSource = interaction,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = container,
-                border = BorderStroke(if (isActive) 1.5.dp else 1.dp, border),
+                border = BorderStroke(if (isActive) 1.25.dp else 1.dp, border),
                 modifier = Modifier
                     .weight(1f)
                     .height(44.dp)

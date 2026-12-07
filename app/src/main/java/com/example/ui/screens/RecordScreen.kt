@@ -119,9 +119,10 @@ import com.example.ui.components.EditorialBadge
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.EditorialMasthead
 import com.example.ui.components.InlineStatusBanner
+import com.example.ui.components.MachinedTransportButton
 import com.example.ui.components.QuickModelSwitcherSheet
 import com.example.ui.components.RollingClockText
-import com.example.ui.components.SiriLiquidGlassOrb
+import com.example.ui.components.VoiceReactiveSolveOrb
 import com.example.ui.components.pressScale
 import com.example.ui.theme.RecruitTapeTokens
 import com.example.ui.theme.TelemetryMonoFamily
@@ -482,10 +483,10 @@ fun RecordScreen(
     Column(modifier = modifier.fillMaxSize()) {
             EditorialMasthead(
                 eyebrow = when (telemetry.phase) {
-                    RecordingPhase.RECORDING -> if (telemetry.internalAudioActive) "APP AUDIO + MIC LIVE" else "RECORDING IN PROGRESS"
-                    RecordingPhase.PAUSED -> "RECORDING PAUSED"
-                    RecordingPhase.SAVING -> "SAVING RECORDING…"
-                    RecordingPhase.IDLE -> "CALL & MEETING RECORDER"
+                    RecordingPhase.RECORDING -> if (telemetry.internalAudioActive) "App audio + mic live" else "Recording in progress"
+                    RecordingPhase.PAUSED -> "Paused"
+                    RecordingPhase.SAVING -> "Saving recording…"
+                    RecordingPhase.IDLE -> "Call & meeting recorder"
                 },
                 title = "RecruitTape",
                 isLiveDotVisible = telemetry.phase == RecordingPhase.RECORDING,
@@ -618,7 +619,7 @@ fun RecordScreen(
                     }
                 }
 
-                // Centerpiece Obsidian Glass Recording Deck
+                // Hardware Precision Tape & VU Instrument Deck
                 EditorialCard(
                     glowAccent = telemetry.phase == RecordingPhase.RECORDING
                 ) {
@@ -703,13 +704,15 @@ fun RecordScreen(
 
                         Spacer(Modifier.height(12.dp))
 
-                        // Mathematically Dead-Center Rolling Timer + Right-Aligned Listening/Speech Badge
-                        val timerFontSize = if (telemetry.elapsedMs >= 3_600_000L) 33.sp else 40.sp
-                        val timerLineHeight = if (telemetry.elapsedMs >= 3_600_000L) 38.sp else 44.sp
-                        Box(
+                        // Collision-safe Tabular Rolling Timer + Inline Signal Readout
+                        val timerFontSize = if (telemetry.elapsedMs >= 3_600_000L) 32.sp else 38.sp
+                        val timerLineHeight = if (telemetry.elapsedMs >= 3_600_000L) 36.sp else 44.sp
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 2.dp)
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             RollingClockText(
                                 text = formatDurationClock(telemetry.elapsedMs),
@@ -725,19 +728,20 @@ fun RecordScreen(
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                                 modifier = Modifier
-                                    .align(Alignment.Center)
+                                    .weight(1f)
                                     .testTag("recording_timer_text")
                             )
+                            Spacer(Modifier.width(8.dp))
                             EditorialBadge(
                                 label = when (telemetry.phase) {
-                                    RecordingPhase.RECORDING -> if (telemetry.isSpeechDetected) "SPEECH" else "LISTENING"
-                                    RecordingPhase.PAUSED -> "PAUSED"
-                                    RecordingPhase.SAVING -> "SAVING"
-                                    RecordingPhase.IDLE -> "READY"
+                                    RecordingPhase.RECORDING -> if (telemetry.isSpeechDetected) "Speech" else "Listening"
+                                    RecordingPhase.PAUSED -> "Paused"
+                                    RecordingPhase.SAVING -> "Saving"
+                                    RecordingPhase.IDLE -> "Ready"
                                 },
                                 contentColor = when (telemetry.phase) {
-                                    RecordingPhase.RECORDING -> RecruitTapeTokens.colors.studioAccent
                                     RecordingPhase.PAUSED -> RecruitTapeTokens.colors.modifiedInk
+                                    RecordingPhase.RECORDING -> MaterialTheme.colorScheme.onBackground
                                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                                 containerColor = when (telemetry.phase) {
@@ -745,24 +749,31 @@ fun RecordScreen(
                                     RecordingPhase.PAUSED -> RecruitTapeTokens.colors.modifiedContainer
                                     else -> MaterialTheme.colorScheme.surfaceVariant
                                 },
-                                mono = true,
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .testTag("recording_status_badge")
+                                modifier = Modifier.testTag("recording_status_badge")
                             )
                         }
 
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(12.dp))
 
-                        // Dead-Center Liquid Glass Siri Orb + Symmetrical Left/Right Transport Controls
+                        VoiceReactiveSolveOrb(
+                            audioLevelProvider = RecordingStateHolder::currentAudioLevel,
+                            isRecording = telemetry.phase == RecordingPhase.RECORDING,
+                            isPaused = telemetry.phase == RecordingPhase.PAUSED,
+                            isSpeechDetected = telemetry.isSpeechDetected,
+                            orbSize = 112.dp
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+
+                        // Centered Hardware Transport Ring + Narrow-Phone Safe Side Buttons
                         Box(
                             modifier = Modifier.fillMaxWidth(),
                             contentAlignment = Alignment.Center
                         ) {
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = isActive,
-                                enter = fadeIn(tween(if (uiPrefs.smoothAnimations) 180 else 0)),
-                                exit = fadeOut(tween(if (uiPrefs.smoothAnimations) 140 else 0)),
+                                enter = fadeIn(tween(if (uiPrefs.smoothAnimations) 160 else 0)),
+                                exit = fadeOut(tween(if (uiPrefs.smoothAnimations) 120 else 0)),
                                 modifier = Modifier.align(Alignment.CenterStart)
                             ) {
                                 OutlinedButton(
@@ -770,12 +781,12 @@ fun RecordScreen(
                                         triggerHaptic(HapticFeedbackType.TextHandleMove)
                                         showCancelConfirmDialog = true
                                     },
+                                    shape = RoundedCornerShape(10.dp),
                                     border = BorderStroke(1.dp, RecruitTapeTokens.colors.removedInk.copy(alpha = 0.45f)),
-                                    contentPadding = PaddingValues(horizontal = 10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                     modifier = Modifier
-                                        .height(48.dp)
-                                        .testTag("cancel_recording_button"),
-                                    shape = CircleShape
+                                        .height(44.dp)
+                                        .testTag("cancel_recording_button")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
@@ -783,7 +794,7 @@ fun RecordScreen(
                                         tint = RecruitTapeTokens.colors.removedInk,
                                         modifier = Modifier.size(16.dp)
                                     )
-                                    Spacer(Modifier.width(3.dp))
+                                    Spacer(Modifier.width(4.dp))
                                     Text(
                                         text = "Cancel",
                                         style = MaterialTheme.typography.labelMedium,
@@ -793,11 +804,9 @@ fun RecordScreen(
                                 }
                             }
 
-                            SiriLiquidGlassOrb(
-                                audioLevelProvider = RecordingStateHolder::currentAudioLevel,
+                            MachinedTransportButton(
                                 isRecording = telemetry.phase == RecordingPhase.RECORDING,
                                 isPaused = telemetry.phase == RecordingPhase.PAUSED,
-                                isSpeechDetected = telemetry.isSpeechDetected,
                                 isSaving = isSaving,
                                 buttonTestTag = if (isActive) "stop_recording_button" else "start_recording_button",
                                 onClick = {
@@ -813,8 +822,8 @@ fun RecordScreen(
 
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = isActive,
-                                enter = fadeIn(tween(if (uiPrefs.smoothAnimations) 180 else 0)),
-                                exit = fadeOut(tween(if (uiPrefs.smoothAnimations) 140 else 0)),
+                                enter = fadeIn(tween(if (uiPrefs.smoothAnimations) 160 else 0)),
+                                exit = fadeOut(tween(if (uiPrefs.smoothAnimations) 120 else 0)),
                                 modifier = Modifier.align(Alignment.CenterEnd)
                             ) {
                                 OutlinedButton(
@@ -826,11 +835,12 @@ fun RecordScreen(
                                             viewModel.pauseRecording()
                                         }
                                     },
-                                    contentPadding = PaddingValues(horizontal = 10.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, RecruitTapeTokens.colors.hairlineStrong),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                                     modifier = Modifier
-                                        .height(48.dp)
-                                        .testTag("pause_resume_button"),
-                                    shape = CircleShape
+                                        .height(44.dp)
+                                        .testTag("pause_resume_button")
                                 ) {
                                     Icon(
                                         imageVector = if (telemetry.phase == RecordingPhase.PAUSED) {
@@ -843,12 +853,14 @@ fun RecordScreen(
                                         } else {
                                             "Pause recording"
                                         },
+                                        tint = MaterialTheme.colorScheme.onBackground,
                                         modifier = Modifier.size(16.dp)
                                     )
-                                    Spacer(Modifier.width(3.dp))
+                                    Spacer(Modifier.width(4.dp))
                                     Text(
                                         text = if (telemetry.phase == RecordingPhase.PAUSED) "Resume" else "Pause",
                                         style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onBackground,
                                         maxLines = 1
                                     )
                                 }

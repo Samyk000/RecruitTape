@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -137,6 +138,7 @@ fun OnboardingScreen(
     val openRouterModels by modelsViewModel.openRouterModels.collectAsStateWithLifecycle()
     val loadingOpenRouterModels by modelsViewModel.loadingOpenRouterModels.collectAsStateWithLifecycle()
     val openRouterError by modelsViewModel.openRouterError.collectAsStateWithLifecycle()
+    val hardwareProfile by modelsViewModel.hardwareProfile.collectAsStateWithLifecycle()
 
     var showByoSheet by remember { mutableStateOf(false) }
     var pendingDownloadModel by remember { mutableStateOf<LocalModelEntity?>(null) }
@@ -208,7 +210,7 @@ fun OnboardingScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -221,14 +223,14 @@ fun OnboardingScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "RECRUITTAPE · v${BuildConfig.VERSION_NAME}",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = "RecruitTape · v${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 }
                 Text(
-                    text = "0${pagerState.currentPage + 1} / 03",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "Step ${pagerState.currentPage + 1} of 3",
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("onboarding_step_indicator")
                 )
@@ -250,6 +252,7 @@ fun OnboardingScreen(
                     2 -> OnboardingModelsPage(
                         voiceModels = voiceModels,
                         llmModels = llmModels,
+                        hardware = hardwareProfile,
                         hasLocalVoiceReady = hasLocalVoiceReady,
                         hasLocalLlmReady = hasLocalLlmReady,
                         hasByoVoiceReady = settings.byoVoiceConfigured,
@@ -273,7 +276,7 @@ fun OnboardingScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // Page indicator dots
@@ -283,9 +286,14 @@ fun OnboardingScreen(
                 ) {
                     repeat(3) { idx ->
                         val active = pagerState.currentPage == idx
+                        val smooth = RecruitTapeTokens.prefs.smoothAnimations
                         val dotWidth by animateDpAsState(
                             targetValue = if (active) 24.dp else 8.dp,
-                            animationSpec = spring(dampingRatio = 0.75f, stiffness = 400f),
+                            animationSpec = if (smooth) {
+                                spring(dampingRatio = 0.75f, stiffness = 400f)
+                            } else {
+                                tween(0)
+                            },
                             label = "onboardingDotWidth"
                         )
                         Box(
@@ -426,7 +434,14 @@ fun OnboardingScreen(
                                         .height(48.dp)
                                         .testTag("onboarding_locked_enter_button")
                                 ) {
+                                    val hasDownloadingModel = voiceModels.any {
+                                        it.status == ModelStatus.DOWNLOADING || it.status == ModelStatus.VERIFYING
+                                    } || llmModels.any {
+                                        it.status == ModelStatus.DOWNLOADING || it.status == ModelStatus.VERIFYING
+                                    }
                                     val missingLabel = when {
+                                        hasDownloadingModel && (!voiceReady || !llmReady) ->
+                                            "Downloading in Background…"
                                         !voiceReady && !llmReady -> "Setup 1 Voice + 1 LLM to Enter"
                                         !voiceReady -> "Setup 1 Voice Model to Enter"
                                         else -> "Setup 1 LLM to Enter"
@@ -436,11 +451,11 @@ fun OnboardingScreen(
                             }
                         }
 
-                        // Unmistakably clickable Cloud BYO button (opens in-onboarding setup sheet)
+                        // Tactile secondary Cloud BYO setup trigger
                         OutlinedButton(
                             onClick = { showByoSheet = true },
-                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
-                            shape = MaterialTheme.shapes.small,
+                            border = BorderStroke(1.dp, RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.55f)),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
@@ -449,12 +464,12 @@ fun OnboardingScreen(
                             Icon(
                                 imageVector = Icons.Outlined.CloudQueue,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = RecruitTapeTokens.colors.studioAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "OR Configure BYO / OpenRouter / OpenAI",
+                                text = "Or configure Cloud BYO (OpenRouter / OpenAI)",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 maxLines = 1,

@@ -84,13 +84,13 @@ fun CompactModelCard(
 
     val badgeSpec: Triple<String, Color, Color>? = when {
         !isOnboardingMode && isActiveSelected && isReady ->
-            Triple("ACTIVE", MaterialTheme.colorScheme.onBackground, colors.studioAccentContainer)
+            Triple("Active", MaterialTheme.colorScheme.onBackground, colors.studioAccentContainer)
         !isOnboardingMode && isReady ->
-            Triple("READY", MaterialTheme.colorScheme.onBackground, MaterialTheme.colorScheme.surfaceVariant)
+            Triple("Ready", MaterialTheme.colorScheme.onBackground, MaterialTheme.colorScheme.surfaceVariant)
         compat == ModelCompatibility.HIGH_RAM_WARNING ->
-            Triple("HIGH RAM", MaterialTheme.colorScheme.onBackground, colors.modifiedContainer)
+            Triple("High RAM", MaterialTheme.colorScheme.onBackground, colors.modifiedContainer)
         compat == ModelCompatibility.RECOMMENDED || model.isRecommended ->
-            Triple("REC", MaterialTheme.colorScheme.onBackground, colors.studioAccentContainer)
+            Triple("Recommended", MaterialTheme.colorScheme.onBackground, colors.studioAccentContainer)
         else -> null
     }
 
@@ -108,7 +108,7 @@ fun CompactModelCard(
         color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(
-            width = if (isHighlighted) 1.3.dp else 1.dp,
+            width = if (isHighlighted) 1.25.dp else 1.dp,
             color = if (isHighlighted) colors.studioAccent.copy(alpha = 0.56f) else colors.hairline
         ),
         shadowElevation = 0.dp,
@@ -117,26 +117,26 @@ fun CompactModelCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 13.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Left 2-line hierarchy: (Provider/Name (Size) + Pill) / Concise details
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(vertical = 1.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                        .padding(vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = titleLine,
@@ -151,7 +151,7 @@ fun CompactModelCard(
                                 label = label,
                                 contentColor = fg,
                                 containerColor = bg,
-                                mono = true
+                                mono = false
                             )
                         }
                     }
@@ -171,12 +171,12 @@ fun CompactModelCard(
                         .fillMaxHeight()
                         .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (onDelete != null && (isReady || model.status == ModelStatus.PAUSED || model.status == ModelStatus.FAILED)) {
                         IconButton(
                             onClick = onDelete,
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.DeleteOutline,
@@ -256,7 +256,7 @@ private fun CompactModelActionControl(
     when {
         isReady && isOnboardingMode -> {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = colors.studioAccentContainer,
                 border = BorderStroke(1.dp, colors.studioAccent.copy(alpha = 0.42f)),
                 modifier = modifier
@@ -289,7 +289,7 @@ private fun CompactModelActionControl(
 
         isReady && isActiveSelected -> {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = colors.studioAccentContainer,
                 border = BorderStroke(1.dp, colors.studioAccent.copy(alpha = 0.48f)),
                 modifier = modifier.testTag("active_model_${model.id}")
@@ -323,7 +323,7 @@ private fun CompactModelActionControl(
         isReady && onUseModel != null -> {
             Button(
                 onClick = onUseModel,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.studioAccent,
                     contentColor = colors.onStudioAccent
@@ -349,7 +349,7 @@ private fun CompactModelActionControl(
         model.status == ModelStatus.NOT_DOWNLOADED || model.status == ModelStatus.FAILED -> {
             Button(
                 onClick = onDownload,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(8.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 modifier = modifier.testTag(downloadTag)
             ) {
@@ -371,7 +371,8 @@ private fun CompactModelActionControl(
         model.status == ModelStatus.DOWNLOADING -> {
             OutlinedButton(
                 onClick = onPause,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, colors.hairlineStrong),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 modifier = modifier.testTag(pauseTag)
             ) {
@@ -393,7 +394,7 @@ private fun CompactModelActionControl(
         model.status == ModelStatus.PAUSED -> {
             Button(
                 onClick = onDownload,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(8.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 modifier = modifier.testTag(resumeTag)
             ) {
@@ -416,8 +417,8 @@ private fun CompactModelActionControl(
             OutlinedButton(
                 onClick = {},
                 enabled = false,
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 modifier = modifier
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)

@@ -82,8 +82,8 @@ internal fun ActiveSetupTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             EngineSelectionCard(
@@ -168,20 +168,21 @@ internal fun ActiveSetupTab(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .padding(end = 10.dp),
+                            .padding(end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = RecruitTapeTokens.colors.studioAccentContainer,
-                            modifier = Modifier.size(34.dp)
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, RecruitTapeTokens.colors.hairline),
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Outlined.Description,
                                     contentDescription = null,
-                                    tint = RecruitTapeTokens.colors.studioAccent,
+                                    tint = MaterialTheme.colorScheme.onBackground,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -204,7 +205,9 @@ internal fun ActiveSetupTab(
                     }
                     OutlinedButton(
                         onClick = onManageTemplates,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, RecruitTapeTokens.colors.hairlineStrong),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                         modifier = Modifier
                             .height(40.dp)
                             .testTag("settings_manage_templates_button")
@@ -213,24 +216,25 @@ internal fun ActiveSetupTab(
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 HorizontalDivider(thickness = 1.dp, color = RecruitTapeTokens.colors.hairline)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = RecruitTapeTokens.colors.studioAccentContainer,
-                        modifier = Modifier.size(34.dp)
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, RecruitTapeTokens.colors.hairline),
+                        modifier = Modifier.size(36.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.GraphicEq,
                                 contentDescription = null,
-                                tint = RecruitTapeTokens.colors.studioAccent,
+                                tint = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -301,8 +305,8 @@ internal fun ActiveSetupTab(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -316,13 +320,13 @@ internal fun ActiveSetupTab(
                                 Icon(
                                     imageVector = Icons.Default.Memory,
                                     contentDescription = null,
-                                    tint = colors.studioAccent,
-                                    modifier = Modifier.size(17.dp)
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(Modifier.width(7.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = hw.deviceModel,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onBackground,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -330,7 +334,7 @@ internal fun ActiveSetupTab(
                             }
                             Spacer(Modifier.width(8.dp))
                             EditorialBadge(
-                                label = if (hw.supportsArm64Native) "${hw.primaryAbi.uppercase(Locale.US)} · NATIVE" else "${hw.primaryAbi.uppercase(Locale.US)} · CLOUD",
+                                label = if (hw.supportsArm64Native) "${hw.primaryAbi.uppercase(Locale.US)} · Native" else "${hw.primaryAbi.uppercase(Locale.US)} · Cloud",
                                 contentColor = MaterialTheme.colorScheme.onBackground,
                                 containerColor = if (hw.supportsArm64Native) colors.studioAccentContainer else colors.modifiedContainer,
                                 mono = true
@@ -373,14 +377,14 @@ private fun HardwareMetricTile(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.background,
         border = BorderStroke(1.dp, RecruitTapeTokens.colors.hairline),
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 text = label,
@@ -436,7 +440,7 @@ private fun EngineSelectionCard(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = RecruitTapeTokens.colors.studioAccent,
+                    tint = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.width(8.dp))
@@ -611,10 +615,10 @@ private fun EngineSelectionCard(
                                 }
                                 if (isSelected) {
                                     EditorialBadge(
-                                        label = "ACTIVE",
+                                        label = "Active",
                                         contentColor = MaterialTheme.colorScheme.onBackground,
                                         containerColor = MaterialTheme.colorScheme.surface,
-                                        mono = true
+                                        mono = false
                                     )
                                 }
                             }
