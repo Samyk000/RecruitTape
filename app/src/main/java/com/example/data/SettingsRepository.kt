@@ -35,11 +35,6 @@ enum class InferenceEngineMode {
     BYO_ENDPOINT
 }
 
-enum class AudioCaptureMode {
-    SPEAKERPHONE_ROOM,
-    APP_AUDIO_AND_MIC
-}
-
 enum class AppThemeMode(val label: String) {
     SYSTEM("System"),
     LIGHT("Light"),
@@ -82,7 +77,6 @@ data class AppSettings(
     val onboardingCompleted: Boolean = false,
     val defaultSummaryTemplateId: String = SummaryTemplateSeeder.DEFAULT_TEMPLATE_ID,
     val dismissedBuiltInTemplateIds: Set<String> = emptySet(),
-    val captureMode: AudioCaptureMode = AudioCaptureMode.SPEAKERPHONE_ROOM,
     val liveTranscriptEnabled: Boolean = true,
     val themeMode: AppThemeMode = AppThemeMode.LIGHT,
     val accentColor: AppAccentColor = AppAccentColor.STUDIO_RED,
@@ -168,7 +162,6 @@ class SettingsRepository(private val context: Context) : AppSettingsStore {
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val DEFAULT_SUMMARY_TEMPLATE_ID = stringPreferencesKey("default_summary_template_id")
         val DISMISSED_BUILTIN_TEMPLATE_IDS = stringSetPreferencesKey("dismissed_builtin_template_ids")
-        val CAPTURE_MODE = stringPreferencesKey("capture_mode")
         val LIVE_TRANSCRIPT_ENABLED = booleanPreferencesKey("live_transcript_enabled")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ACCENT_COLOR = stringPreferencesKey("accent_color")
@@ -201,8 +194,6 @@ class SettingsRepository(private val context: Context) : AppSettingsStore {
             defaultSummaryTemplateId = prefs[Keys.DEFAULT_SUMMARY_TEMPLATE_ID]
                 ?: SummaryTemplateSeeder.DEFAULT_TEMPLATE_ID,
             dismissedBuiltInTemplateIds = prefs[Keys.DISMISSED_BUILTIN_TEMPLATE_IDS] ?: emptySet(),
-            captureMode = prefs[Keys.CAPTURE_MODE]?.let { runCatching { AudioCaptureMode.valueOf(it) }.getOrNull() }
-                ?: AudioCaptureMode.SPEAKERPHONE_ROOM,
             liveTranscriptEnabled = prefs[Keys.LIVE_TRANSCRIPT_ENABLED] ?: true,
             themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { AppThemeMode.valueOf(it) }.getOrNull() }
                 ?: AppThemeMode.LIGHT,
@@ -278,10 +269,6 @@ class SettingsRepository(private val context: Context) : AppSettingsStore {
             val current = prefs[Keys.DISMISSED_BUILTIN_TEMPLATE_IDS] ?: emptySet()
             prefs[Keys.DISMISSED_BUILTIN_TEMPLATE_IDS] = current + templateId
         }
-    }
-
-    override suspend fun setCaptureMode(mode: AudioCaptureMode) {
-        context.settingsDataStore.edit { it[Keys.CAPTURE_MODE] = mode.name }
     }
 
     override suspend fun setLiveTranscriptEnabled(enabled: Boolean) {
@@ -408,9 +395,9 @@ class SettingsRepository(private val context: Context) : AppSettingsStore {
 
     private fun defaultSpeedForBucket(modelBucket: String): ModelSpeedCalibration = when (modelBucket) {
         "cloud" -> ModelSpeedCalibration(prefillTokensPerSec = 550f, decodeCharsPerSec = 180f)
-        "small_2b" -> ModelSpeedCalibration(prefillTokensPerSec = 85f, decodeCharsPerSec = 52f)
-        "mid_3b" -> ModelSpeedCalibration(prefillTokensPerSec = 60f, decodeCharsPerSec = 38f)
-        else -> ModelSpeedCalibration(prefillTokensPerSec = 42f, decodeCharsPerSec = 28f) // large_4b
+        "small_2b" -> ModelSpeedCalibration(prefillTokensPerSec = 12f, decodeCharsPerSec = 22f)
+        "mid_3b" -> ModelSpeedCalibration(prefillTokensPerSec = 16f, decodeCharsPerSec = 18f)
+        else -> ModelSpeedCalibration(prefillTokensPerSec = 12f, decodeCharsPerSec = 14f) // large_4b
     }
 }
 

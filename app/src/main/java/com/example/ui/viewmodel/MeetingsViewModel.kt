@@ -34,7 +34,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -123,6 +125,9 @@ class MeetingsViewModel(
     private val _summaryNotice = MutableStateFlow<String?>(null)
     private val _summaryError = MutableStateFlow<String?>(null)
     private var summarizingJob: Job? = null
+    private val summaryRunSeq = AtomicLong(0L)
+    @Volatile
+    private var activeSummaryRunToken: Long = 0L
     private var noticeDismissJob: Job? = null
 
     val meetings: StateFlow<List<MeetingEntity>> = _searchQuery
@@ -425,7 +430,11 @@ class MeetingsViewModel(
         templateId: String?,
         replaceExistingSummaries: Boolean = false
     ) {
-        if (_summarizingMeetingId.value != null) return
+        if (_summarizingMeetingId.value != null || summarizingJob?.isActive == true) return
+        val runToken = summaryRunSeq.incrementAndGet()
+        activeSummaryRunToken = runToken
+        val previousJob = summarizingJob
+
         _summaryError.value = null
         _summaryNotice.value = null
         noticeDismissJob?.cancel()
@@ -438,6 +447,10 @@ class MeetingsViewModel(
             estimatedRemainingSec = null
         )
         summarizingJob = viewModelScope.launch {
+            if (previousJob?.isActive == true) {
+                generateSummaryUseCase.cancelActive()
+                runCatching { previousJob.cancelAndJoin() }
+            }
             val currentSettings = settingsRepository.getCurrentSettings()
             _summarizingIsLocal.value = currentSettings.llmMode == InferenceEngineMode.LOCAL_ON_DEVICE
             val meetingTitle = runCatching { repository.getMeetingById(meetingId)?.title }.getOrNull() ?: "Meeting"
@@ -456,7 +469,7 @@ class MeetingsViewModel(
                     templateId = templateId,
                     replaceExistingSummaries = replaceExistingSummaries
                 ) { update ->
-                    if (_summarizingMeetingId.value == meetingId) {
+                    if (activeSummaryRunToken == runToken && _summarizingMeetingId.value == meetingId) {
                         _summaryProgressUpdate.value = update
                         val pct = (update.progress * 100f).toInt().coerceIn(1, 99)
                         notificationHelper.showProgress(
@@ -470,26 +483,30 @@ class MeetingsViewModel(
                         )
                     }
                 }
-                result.onSuccess { entity ->
-                    _activeSummaryId.value = entity.id
-                    notificationHelper.showCompleted(
-                        meetingId = meetingId,
-                        meetingTitle = meetingTitle,
-                        headline = "Summary ready",
-                        detail = "${entity.templateTitle} notes are ready to review.",
-                        openSummaryTab = true
-                    )
-                }.onFailure { err ->
-                    notificationHelper.dismissProgress()
-                    if (err !is CancellationException) {
-                        _summaryError.value = err.localizedMessage ?: "Failed to generate summary."
+                if (activeSummaryRunToken == runToken) {
+                    result.onSuccess { entity ->
+                        _activeSummaryId.value = entity.id
+                        notificationHelper.showCompleted(
+                            meetingId = meetingId,
+                            meetingTitle = meetingTitle,
+                            headline = "Summary ready",
+                            detail = "${entity.templateTitle} notes are ready to review.",
+                            openSummaryTab = true
+                        )
+                    }.onFailure { err ->
+                        notificationHelper.dismissProgress()
+                        if (err !is CancellationException) {
+                            _summaryError.value = err.localizedMessage ?: "Failed to generate summary."
+                        }
                     }
                 }
             } catch (ce: CancellationException) {
-                notificationHelper.dismissProgress()
+                if (activeSummaryRunToken == runToken) {
+                    notificationHelper.dismissProgress()
+                }
                 throw ce
             } finally {
-                if (_summarizingMeetingId.value == meetingId) {
+                if (activeSummaryRunToken == runToken && _summarizingMeetingId.value == meetingId) {
                     _summarizingMeetingId.value = null
                     _summarizingIsLocal.value = false
                     _summaryProgressUpdate.value = null
@@ -500,9 +517,9 @@ class MeetingsViewModel(
 
     fun cancelSummarization() {
         val wasRunning = _summarizingMeetingId.value != null || summarizingJob?.isActive == true
+        activeSummaryRunToken = 0L
         generateSummaryUseCase.cancelActive()
         summarizingJob?.cancel()
-        summarizingJob = null
         _summarizingMeetingId.value = null
         _summarizingIsLocal.value = false
         _summaryProgressUpdate.value = null

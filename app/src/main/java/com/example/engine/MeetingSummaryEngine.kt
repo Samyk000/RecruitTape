@@ -96,6 +96,9 @@ class MeetingSummaryEngine(
         var currentProgress: Float = 0.01f
             private set
 
+        private var lastEmittedEtaSec: Int? = null
+        private var lastStage: SummaryStage? = null
+
         fun elapsedSeconds(): Int =
             ((System.currentTimeMillis() - sessionStartMs).coerceAtLeast(0L) / 1000L).toInt()
 
@@ -112,13 +115,38 @@ class MeetingSummaryEngine(
                 maxOf(currentProgress, targetProgress.coerceIn(0.01f, 0.99f))
             }
             currentProgress = clamped
+
+            // Stabilize ETA so noisy 120-450ms throughput fluctuations never whip the countdown up and down.
+            val floor = if (stage == SummaryStage.COMPLETE) 0 else 1
+            val stabilizedEta = estimatedRemainingSec?.coerceAtLeast(floor)?.let { candidate ->
+                val prev = lastEmittedEtaSec
+                val sameStage = lastStage == stage
+                when {
+                    stage == SummaryStage.COMPLETE -> 0
+                    prev == null -> candidate
+                    !sameStage -> {
+                        // Allow at most a gentle +/- 3s adjustment on stage transitions
+                        candidate.coerceIn((prev - 3).coerceAtLeast(1), prev + 3)
+                    }
+                    candidate > prev -> {
+                        // Never jump up sharply mid-stage; step upward by at most +1s only when clearly slower
+                        if (candidate - prev >= 4) prev + 1 else prev
+                    }
+                    else -> candidate.coerceAtLeast((prev - 2).coerceAtLeast(1))
+                }
+            }
+            if (stabilizedEta != null) {
+                lastEmittedEtaSec = stabilizedEta
+            }
+            lastStage = stage
+
             onProgress(
                 SummaryProgressUpdate(
                     stage = stage,
                     phaseLabel = phaseLabel,
                     elapsedSec = elapsedSeconds(),
                     progress = clamped,
-                    estimatedRemainingSec = estimatedRemainingSec?.coerceAtLeast(if (stage == SummaryStage.COMPLETE) 0 else 1)
+                    estimatedRemainingSec = stabilizedEta
                 )
             )
         }
@@ -193,8 +221,8 @@ class MeetingSummaryEngine(
                 hasBookmarks = bookmarksBlock.isNotBlank(),
                 hasSpeakers = speakers.isNotEmpty()
             )
-            val needsChunking = formattedTranscript.length > budget.maxSinglePassChars
-            val chunks = if (needsChunking) {
+            var needsChunking = formattedTranscript.length > budget.maxSinglePassChars
+            var chunks = if (needsChunking) {
                 SummaryPromptSupport.splitTranscriptBoundarySafe(formattedTranscript, budget.chunkSizeChars)
             } else {
                 emptyList()
@@ -203,12 +231,17 @@ class MeetingSummaryEngine(
             // Right-size the llama.cpp context window to the actual meeting length so short calls
             // don't waste RAM/prefill time on an oversized 4K–6K KV cache.
             val singlePassPromptPreviewChars = systemPrompt.length + formattedTranscript.length + bookmarksBlock.length + 280
+            val proportionalSingleMaxTokens = SummaryPromptSupport.resolvePassOutputTokenCap(
+                transcriptChars = formattedTranscript.length,
+                maxBudgetTokens = budget.singlePassMaxTokens,
+                hasTemplate = template != null
+            )
             val requiredTokens = if (!needsChunking) {
-                (singlePassPromptPreviewChars / 3.4f).toInt() + budget.singlePassMaxTokens + 256
+                (singlePassPromptPreviewChars / 3.2f).toInt() + proportionalSingleMaxTokens + 256
             } else {
-                ((budget.chunkSizeChars + 900) / 3.4f).toInt() + budget.synthesisMaxTokens + 256
+                ((budget.chunkSizeChars + 900) / 3.2f).toInt() + budget.synthesisMaxTokens + 256
             }
-            val rightSizedContext = when {
+            var rightSizedContext = when {
                 requiredTokens <= 1900 -> 2048
                 requiredTokens <= 2900 -> 3072
                 requiredTokens <= 3900 -> 4096
@@ -251,7 +284,7 @@ class MeetingSummaryEngine(
                     coroutineScope {
                         val loadTicker = launch {
                             while (isActive && !cancelRequested.get()) {
-                                delay(120L)
+                                delay(420L)
                                 val loadElapsed = (System.currentTimeMillis() - loadStartMs) / 1000f
                                 val rawRatio = loadElapsed / estLoadSec.coerceAtLeast(1.2f)
                                 val smoothRatio = (1f - exp(-rawRatio * 1.35f)).coerceIn(0.02f, 0.96f)
@@ -276,6 +309,13 @@ class MeetingSummaryEngine(
                 } else {
                     postLoadProgressStart = 0.04f
                 }
+                // Re-sync chunking cleanly against the actual loaded context window (handles 2048 RAM fallback)
+                val effectiveCtx = localBridge.activeLlamaContextLength().coerceIn(2048, rightSizedContext)
+                rightSizedContext = effectiveCtx
+                if (effectiveCtx < 3072 && formattedTranscript.length > 3_200) {
+                    needsChunking = true
+                    chunks = SummaryPromptSupport.splitTranscriptBoundarySafe(formattedTranscript, 2_800)
+                }
                 modelLabel = model.name
                 byoKey = ""
             } else {
@@ -296,7 +336,11 @@ class MeetingSummaryEngine(
             val observedDecodeSamples = mutableListOf<Float>()
 
             val finalMarkdown = if (!needsChunking) {
-                val targetChars = SummaryPromptSupport.estimateTargetSummaryChars(formattedTranscript.length, template).toFloat()
+                val passMaxTokens = if (useLocal) proportionalSingleMaxTokens else budget.singlePassMaxTokens
+                val targetChars = minOf(
+                    SummaryPromptSupport.estimateTargetSummaryChars(formattedTranscript.length, template).toFloat(),
+                    passMaxTokens * 3.1f
+                ).coerceAtLeast(240f)
                 val userPrompt = SummaryPromptSupport.buildSinglePassUserPrompt(
                     meetingTitle = meeting.title,
                     durationLabel = durationLabel,
@@ -315,7 +359,7 @@ class MeetingSummaryEngine(
                     useLocal = useLocal,
                     systemPrompt = systemPrompt,
                     userPrompt = userPrompt,
-                    maxTokens = budget.singlePassMaxTokens,
+                    maxTokens = passMaxTokens,
                     contextLength = rightSizedContext,
                     byoBaseUrl = settings.byoBaseUrl,
                     byoModelId = settings.byoModelId,
@@ -542,13 +586,13 @@ class MeetingSummaryEngine(
             estimatedRemainingSec = ceil(smoothedEtaSec).toInt()
         )
 
-        // Unified continuous 120ms fluid ticker spanning BOTH prefill AND token decode
+        // Unified continuous 420ms fluid ticker spanning BOTH prefill AND token decode without saturating UI
         val fluidTickerJob = launch {
             val readOverflowCeiling = (readEndProgress + (passEndProgress - readEndProgress) * 0.28f)
                 .coerceAtMost(passEndProgress - 0.08f)
 
             while (isActive && !cancelRequested.get()) {
-                delay(120L)
+                delay(420L)
                 val now = System.currentTimeMillis()
                 val currentP = tracker.currentProgress
 
@@ -568,19 +612,18 @@ class MeetingSummaryEngine(
                             base + ease * (readOverflowCeiling - base)
                         }
                         // Guarantee gentle visible creep if gap remains
-                        val minFluidStep = ((readOverflowCeiling - currentP) * 0.018f).coerceAtLeast(0.0005f)
+                        val minFluidStep = ((readOverflowCeiling - currentP) * 0.045f).coerceAtLeast(0.001f)
                         val steppedP = maxOf(targetP, currentP + minFluidStep).coerceAtMost(readOverflowCeiling)
 
-                        // Smoothly adapt ETA when prefill runs longer than expected
+                        // Keep prefill tail floor proportional so countdown does not drop to 1s then spike up on token #1
                         val remPrefill = if (prefillElapsed < estPrefillSec) {
-                            (estPrefillSec - prefillElapsed).coerceAtLeast(0.8f)
+                            (estPrefillSec - prefillElapsed).coerceAtLeast(1.2f)
                         } else {
-                            // Gently estimate remaining prefill tail without locking on 1s
-                            (estPrefillSec * 0.35f / (1f + (prefillElapsed - estPrefillSec) / estPrefillSec.coerceAtLeast(2f)))
-                                .coerceAtLeast(0.9f)
+                            (estPrefillSec * 0.40f / (1f + (prefillElapsed - estPrefillSec) / estPrefillSec.coerceAtLeast(2f)))
+                                .coerceAtLeast(maxOf(1.5f, estPrefillSec * 0.16f))
                         }
                         val rawEta = remPrefill + initialDecodeSec + remainingWorkAfterPassSec
-                        smoothedEtaSec = smoothedEtaSec * 0.72f + rawEta * 0.28f
+                        smoothedEtaSec = smoothedEtaSec * 0.78f + rawEta * 0.22f
 
                         Quad(readStage, readLabel, steppedP, ceil(smoothedEtaSec).toInt())
                     } else {
@@ -780,10 +823,10 @@ class MeetingSummaryEngine(
             isSmallLocal -> ContextBudget(
                 modelBucket = "small_2b",
                 maxContextLength = 4096,
-                maxSinglePassChars = 7_600,
-                chunkSizeChars = 5_400,
-                singlePassMaxTokens = 720,
-                synthesisMaxTokens = 780,
+                maxSinglePassChars = 8_800,
+                chunkSizeChars = 5_800,
+                singlePassMaxTokens = 620,
+                synthesisMaxTokens = 680,
                 estimatedColdLoadSec = 2.0f
             )
             totalRamGb >= 7.2 -> ContextBudget(

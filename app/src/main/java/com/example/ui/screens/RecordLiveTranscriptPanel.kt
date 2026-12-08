@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -10,6 +11,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
@@ -230,37 +234,22 @@ internal fun LiveTranscriptPanel(
                         },
                         modifier = Modifier.size(20.dp)
                     )
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "Live Transcript",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Icon(
-                                imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = if (liveEnabled) "Collapse live transcript" else "Expand live transcript",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .graphicsLayer { rotationZ = chevronRotationState.value }
-                            )
-                        }
-                        val subtitle = when {
-                            !liveEnabled -> "Off · Turn on for live captions"
-                            isRecording -> if (isSpeechDetected) "Listening · streaming live…" else (statusNote ?: "Listening…")
-                            isPaused -> "Paused"
-                            else -> "Words stream live as you speak"
-                        }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = "Live Transcript",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (liveEnabled) "Collapse live transcript" else "Expand live transcript",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .graphicsLayer { rotationZ = chevronRotationState.value }
                         )
                     }
                 }
@@ -318,12 +307,14 @@ internal fun LiveTranscriptPanel(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            PulsingStatusDot(sizeDp = 7)
+                                            MiniFluidWaveGlyph(isActiveSpeech = isSpeechDetected)
+                                            val friendlyNote = statusNote
+                                                ?.takeUnless { it.startsWith("Listening", ignoreCase = true) }
                                             Text(
                                                 text = if (isSpeechDetected) {
-                                                    "Listening…"
+                                                    "capturing"
                                                 } else {
-                                                    statusNote ?: "Listening for speech…"
+                                                    friendlyNote ?: "listening"
                                                 },
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onBackground
@@ -437,20 +428,10 @@ internal fun LiveTranscriptPanel(
                                         .fillMaxWidth()
                                         .testTag("live_transcript_flowing_text")
                                 )
-                                // Decoupled live pulse indicator — animates on GPU graphicsLayer without recomposing transcript text
+                                // Minimal creative bottom-left live whisper pill (pure Canvas/graphicsLayer, zero text recomposition)
                                 if (isRecording) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                    ) {
-                                        PulsingStatusDot(sizeDp = 6)
-                                        Text(
-                                            text = if (isSpeechDetected) "Capturing speech…" else "Listening…",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
-                                        )
-                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    BottomLiveWhisperPill(isSpeechDetected = isSpeechDetected)
                                 }
                                 Spacer(Modifier.height(8.dp))
                             }
@@ -472,6 +453,118 @@ internal fun commonNormalizedWordPrefix(a: List<String>, b: List<String>): Int {
         i++
     }
     return i
+}
+
+@Composable
+private fun BottomLiveWhisperPill(isSpeechDetected: Boolean) {
+    val colors = RecruitTapeTokens.colors
+    val smooth = RecruitTapeTokens.prefs.smoothAnimations
+    val containerColor by animateColorAsState(
+        targetValue = if (isSpeechDetected) {
+            colors.studioAccentContainer.copy(alpha = 0.65f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        },
+        animationSpec = tween(if (smooth) 220 else 0),
+        label = "whisperPillBg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isSpeechDetected) {
+            colors.studioAccent.copy(alpha = 0.28f)
+        } else {
+            colors.hairline
+        },
+        animationSpec = tween(if (smooth) 220 else 0),
+        label = "whisperPillBorder"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (isSpeechDetected) {
+            colors.studioAccent
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+        },
+        animationSpec = tween(if (smooth) 220 else 0),
+        label = "whisperPillText"
+    )
+
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            MiniFluidWaveGlyph(isActiveSpeech = isSpeechDetected)
+            Text(
+                text = if (isSpeechDetected) "capturing" else "listening",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = TelemetryMonoFamily,
+                    fontSize = 11.sp
+                ),
+                color = labelColor
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniFluidWaveGlyph(isActiveSpeech: Boolean) {
+    val colors = RecruitTapeTokens.colors
+    val smooth = RecruitTapeTokens.prefs.smoothAnimations
+    val phase = if (smooth) {
+        val transition = rememberInfiniteTransition(label = "miniWavePhase")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * kotlin.math.PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = if (isActiveSpeech) 820 else 1500),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "miniWaveAngle"
+        ).value
+    } else {
+        0f
+    }
+    val tint by animateColorAsState(
+        targetValue = if (isActiveSpeech) {
+            colors.studioAccent
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        },
+        animationSpec = tween(if (smooth) 220 else 0),
+        label = "miniWaveTint"
+    )
+    val strength by animateFloatAsState(
+        targetValue = if (isActiveSpeech) 1f else 0.35f,
+        animationSpec = tween(if (smooth) 220 else 0),
+        label = "miniWaveStrength"
+    )
+
+    Canvas(modifier = Modifier.size(width = 13.dp, height = 10.dp)) {
+        val barWidth = 1.7.dp.toPx()
+        val gap = (size.width - barWidth) / 2f
+        val midY = size.height / 2f
+        val minHalf = 1.1.dp.toPx()
+        val maxHalf = (size.height - barWidth) / 2f
+        val base = floatArrayOf(0.75f, 1.0f, 0.75f)
+        for (i in 0 until 3) {
+            val osc = kotlin.math.sin((phase - i * 1.1f).toDouble()).toFloat() * 0.5f + 0.5f
+            val hFrac = (0.18f + strength * (0.25f + 0.75f * osc)) * base[i]
+            val half = (minHalf + (maxHalf - minHalf) * hFrac).coerceIn(minHalf, maxHalf)
+            val x = barWidth / 2f + i * gap
+            drawLine(
+                color = tint,
+                start = Offset(x, midY - half),
+                end = Offset(x, midY + half),
+                strokeWidth = barWidth,
+                cap = StrokeCap.Round
+            )
+        }
+    }
 }
 
 @Composable

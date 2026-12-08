@@ -72,13 +72,9 @@ class LocalInferenceBridge : LocalModelUnloader {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
 
     private fun optimalLlamaThreads(): Int {
-        // 4 threads match the Performance/Prime cores on modern Android big.LITTLE SoCs,
-        // avoiding barrier stragglers caused by spilling work onto slow efficiency cores.
+        // Reserve a prime/big core for Android UI & thermal headroom while keeping decode fast.
         val cores = Runtime.getRuntime().availableProcessors()
-        return when {
-            cores >= 6 -> 4
-            else -> cores.coerceIn(2, 4)
-        }
+        return cores.coerceIn(2, 3)
     }
 
     /**
@@ -431,6 +427,8 @@ class LocalInferenceBridge : LocalModelUnloader {
             loadedLlamaContextLength >= requiredContextLength
     }
 
+    fun activeLlamaContextLength(): Int = loadedLlamaContextLength
+
     suspend fun loadLlamaModel(
         modelFilePath: String,
         contextLength: Int = 4096
@@ -473,7 +471,7 @@ class LocalInferenceBridge : LocalModelUnloader {
                                     numThreads = optimalLlamaThreads(),
                                     useMmap = true,
                                     flashAttention = true,
-                                    batchSize = 512,
+                                    batchSize = 256,
                                     gpuLayers = 0
                                 )
                             }
@@ -579,7 +577,7 @@ class LocalInferenceBridge : LocalModelUnloader {
                                     numThreads = optimalLlamaThreads(),
                                     useMmap = true,
                                     flashAttention = true,
-                                    batchSize = 512,
+                                    batchSize = 256,
                                     gpuLayers = 0
                                 )
                             }

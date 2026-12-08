@@ -1,13 +1,13 @@
 package com.example.ui.screens
 
 import android.Manifest
-import android.app.Activity
 import android.content.pm.PackageManager
-import android.media.projection.MediaProjectionManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -22,7 +22,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,8 +60,6 @@ import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.PhoneInTalk
-import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -70,9 +70,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -80,12 +77,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -93,10 +96,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -113,8 +117,6 @@ import com.example.audio.LiveTranscriptEntry
 import com.example.audio.RecordingPhase
 import com.example.audio.RecordingStateHolder
 import com.example.audio.formatDurationClock
-import com.example.data.AudioCaptureMode
-import com.example.data.InferenceEngineMode
 import com.example.ui.components.EditorialBadge
 import com.example.ui.components.EditorialCard
 import com.example.ui.components.EditorialMasthead
@@ -158,35 +160,10 @@ fun RecordScreen(
     var showCancelConfirmDialog by remember { mutableStateOf(false) }
     var showModelSwitcherSheet by remember { mutableStateOf(false) }
 
-    val mediaProjectionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            permissionDeniedNote = null
-            archivedToastMessage = null
-            viewModel.startRecording(
-                projectionResultCode = result.resultCode,
-                projectionData = result.data
-            )
-        } else {
-            // User declined internal app audio prompt — stay cleanly in Idle with a friendly note
-            permissionDeniedNote = "App audio share was canceled. Switch to Speakerphone / Room or allow audio capture to record Zoom & Teams."
-        }
-    }
-
     fun launchCaptureFlow() {
         permissionDeniedNote = null
         archivedToastMessage = null
         triggerHaptic(HapticFeedbackType.LongPress)
-        if (settings.captureMode == AudioCaptureMode.APP_AUDIO_AND_MIC &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-        ) {
-            val mpm = context.getSystemService(MediaProjectionManager::class.java)
-            if (mpm != null) {
-                mediaProjectionLauncher.launch(mpm.createScreenCaptureIntent())
-                return
-            }
-        }
         viewModel.startRecording()
     }
 
@@ -483,7 +460,7 @@ fun RecordScreen(
     Column(modifier = modifier.fillMaxSize()) {
             EditorialMasthead(
                 eyebrow = when (telemetry.phase) {
-                    RecordingPhase.RECORDING -> if (telemetry.internalAudioActive) "App audio + mic live" else "Recording in progress"
+                    RecordingPhase.RECORDING -> "Recording in progress"
                     RecordingPhase.PAUSED -> "Paused"
                     RecordingPhase.SAVING -> "Saving recording…"
                     RecordingPhase.IDLE -> "Call & meeting recorder"
@@ -631,182 +608,94 @@ fun RecordScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Two-Way Mobile Call & Meeting Capture Mode Switcher
-                        val modeColors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = RecruitTapeTokens.colors.studioAccentContainer,
-                            activeContentColor = MaterialTheme.colorScheme.onBackground,
-                            activeBorderColor = RecruitTapeTokens.colors.studioAccent.copy(alpha = 0.65f),
-                            inactiveContainerColor = MaterialTheme.colorScheme.surface,
-                            inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            inactiveBorderColor = RecruitTapeTokens.colors.hairline
+                        // Readout Group: Minimal animated status icon/chip paired cleanly above centered timer
+                        RecordingDeckStatusChip(
+                            phase = telemetry.phase,
+                            isSpeechDetected = telemetry.isSpeechDetected,
+                            audioLevelProvider = RecordingStateHolder::currentAudioLevel,
+                            modifier = Modifier.testTag("recording_status_badge")
                         )
-                        SingleChoiceSegmentedButtonRow(
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            SegmentedButton(
-                                selected = settings.captureMode == AudioCaptureMode.SPEAKERPHONE_ROOM,
-                                onClick = { viewModel.setCaptureMode(AudioCaptureMode.SPEAKERPHONE_ROOM) },
-                                enabled = !isActive && !isSaving,
-                                shape = SegmentedButtonDefaults.itemShape(0, 2),
-                                colors = modeColors,
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.PhoneInTalk,
-                                        contentDescription = null,
-                                        tint = if (settings.captureMode == AudioCaptureMode.SPEAKERPHONE_ROOM) {
-                                            RecruitTapeTokens.colors.studioAccent
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                modifier = Modifier.testTag("capture_mode_speakerphone")
-                            ) {
-                                Text("Speakerphone / Room", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            SegmentedButton(
-                                selected = settings.captureMode == AudioCaptureMode.APP_AUDIO_AND_MIC,
-                                onClick = { viewModel.setCaptureMode(AudioCaptureMode.APP_AUDIO_AND_MIC) },
-                                enabled = !isActive && !isSaving,
-                                shape = SegmentedButtonDefaults.itemShape(1, 2),
-                                colors = modeColors,
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Videocam,
-                                        contentDescription = null,
-                                        tint = if (settings.captureMode == AudioCaptureMode.APP_AUDIO_AND_MIC) {
-                                            RecruitTapeTokens.colors.studioAccent
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                modifier = Modifier.testTag("capture_mode_app_audio")
-                            ) {
-                                Text("Zoom / Teams + Mic", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
 
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
 
-                        Text(
-                            text = when {
-                                isActive && telemetry.internalAudioActive ->
-                                    "Capturing internal call audio + your mic together."
-                                settings.captureMode == AudioCaptureMode.APP_AUDIO_AND_MIC ->
-                                    "Mobile Zoom & Teams: records internal call voices + your mic (even with earbuds)."
-                                else ->
-                                    "Phone calls & room meetings: tap Speaker on calls so both voices record clearly."
+                        val timerFontSize = if (telemetry.elapsedMs >= 3_600_000L) 34.sp else 44.sp
+                        val timerLineHeight = if (telemetry.elapsedMs >= 3_600_000L) 38.sp else 48.sp
+                        RollingClockText(
+                            text = formatDurationClock(telemetry.elapsedMs),
+                            style = MaterialTheme.typography.displayMedium.copy(
+                                fontFamily = TelemetryMonoFamily,
+                                fontSize = timerFontSize,
+                                lineHeight = timerLineHeight,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = if (isActive) {
+                                MaterialTheme.colorScheme.onBackground
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 4.dp)
+                            modifier = Modifier.testTag("recording_timer_text")
                         )
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(18.dp))
 
-                        // Collision-safe Tabular Rolling Timer + Inline Signal Readout
-                        val timerFontSize = if (telemetry.elapsedMs >= 3_600_000L) 32.sp else 38.sp
-                        val timerLineHeight = if (telemetry.elapsedMs >= 3_600_000L) 36.sp else 44.sp
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            RollingClockText(
-                                text = formatDurationClock(telemetry.elapsedMs),
-                                style = MaterialTheme.typography.displayMedium.copy(
-                                    fontFamily = TelemetryMonoFamily,
-                                    fontSize = timerFontSize,
-                                    lineHeight = timerLineHeight,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                color = if (isActive) {
-                                    MaterialTheme.colorScheme.onBackground
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("recording_timer_text")
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            EditorialBadge(
-                                label = when (telemetry.phase) {
-                                    RecordingPhase.RECORDING -> if (telemetry.isSpeechDetected) "Speech" else "Listening"
-                                    RecordingPhase.PAUSED -> "Paused"
-                                    RecordingPhase.SAVING -> "Saving"
-                                    RecordingPhase.IDLE -> "Ready"
-                                },
-                                contentColor = when (telemetry.phase) {
-                                    RecordingPhase.PAUSED -> RecruitTapeTokens.colors.modifiedInk
-                                    RecordingPhase.RECORDING -> MaterialTheme.colorScheme.onBackground
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                containerColor = when (telemetry.phase) {
-                                    RecordingPhase.RECORDING -> RecruitTapeTokens.colors.studioAccentContainer
-                                    RecordingPhase.PAUSED -> RecruitTapeTokens.colors.modifiedContainer
-                                    else -> MaterialTheme.colorScheme.surfaceVariant
-                                },
-                                modifier = Modifier.testTag("recording_status_badge")
-                            )
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-
+                        // Focal Constellation Orb
                         VoiceReactiveSolveOrb(
                             audioLevelProvider = RecordingStateHolder::currentAudioLevel,
                             isRecording = telemetry.phase == RecordingPhase.RECORDING,
                             isPaused = telemetry.phase == RecordingPhase.PAUSED,
                             isSpeechDetected = telemetry.isSpeechDetected,
-                            orbSize = 112.dp
+                            orbSize = 132.dp
                         )
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(18.dp))
 
-                        // Centered Hardware Transport Ring + Narrow-Phone Safe Side Buttons
-                        Box(
+                        // Symmetrical Transport Cluster: Cancel & Pause flank Stop closely on exact centerline
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = isActive,
-                                enter = fadeIn(tween(if (uiPrefs.smoothAnimations) 160 else 0)),
-                                exit = fadeOut(tween(if (uiPrefs.smoothAnimations) 120 else 0)),
-                                modifier = Modifier.align(Alignment.CenterStart)
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterEnd
                             ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        triggerHaptic(HapticFeedbackType.TextHandleMove)
-                                        showCancelConfirmDialog = true
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, RecruitTapeTokens.colors.removedInk.copy(alpha = 0.45f)),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                    modifier = Modifier
-                                        .height(44.dp)
-                                        .testTag("cancel_recording_button")
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = isActive,
+                                    enter = fadeIn(tween(if (uiPrefs.smoothAnimations) 160 else 0)),
+                                    exit = fadeOut(tween(if (uiPrefs.smoothAnimations) 120 else 0))
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Cancel recording",
-                                        tint = RecruitTapeTokens.colors.removedInk,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = "Cancel",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = RecruitTapeTokens.colors.removedInk,
-                                        maxLines = 1
-                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            triggerHaptic(HapticFeedbackType.TextHandleMove)
+                                            showCancelConfirmDialog = true
+                                        },
+                                        shape = RoundedCornerShape(22.dp),
+                                        border = BorderStroke(1.dp, RecruitTapeTokens.colors.removedInk.copy(alpha = 0.45f)),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                        modifier = Modifier
+                                            .widthIn(min = 84.dp)
+                                            .height(44.dp)
+                                            .testTag("cancel_recording_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Cancel recording",
+                                            tint = RecruitTapeTokens.colors.removedInk,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(
+                                            text = "Cancel",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = RecruitTapeTokens.colors.removedInk,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
+
+                            Spacer(Modifier.width(12.dp))
 
                             MachinedTransportButton(
                                 isRecording = telemetry.phase == RecordingPhase.RECORDING,
@@ -820,53 +709,61 @@ fun RecordScreen(
                                     } else {
                                         requestPermissionsAndStart()
                                     }
-                                },
-                                modifier = Modifier.align(Alignment.Center)
+                                }
                             )
 
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = isActive,
-                                enter = fadeIn(tween(if (uiPrefs.smoothAnimations) 160 else 0)),
-                                exit = fadeOut(tween(if (uiPrefs.smoothAnimations) 120 else 0)),
-                                modifier = Modifier.align(Alignment.CenterEnd)
+                            Spacer(Modifier.width(12.dp))
+
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterStart
                             ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        triggerHaptic(HapticFeedbackType.TextHandleMove)
-                                        if (telemetry.phase == RecordingPhase.PAUSED) {
-                                            viewModel.resumeRecording()
-                                        } else {
-                                            viewModel.pauseRecording()
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, RecruitTapeTokens.colors.hairlineStrong),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                    modifier = Modifier
-                                        .height(44.dp)
-                                        .testTag("pause_resume_button")
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = isActive,
+                                    enter = fadeIn(tween(if (uiPrefs.smoothAnimations) 160 else 0)),
+                                    exit = fadeOut(tween(if (uiPrefs.smoothAnimations) 120 else 0))
                                 ) {
-                                    Icon(
-                                        imageVector = if (telemetry.phase == RecordingPhase.PAUSED) {
-                                            Icons.Default.PlayArrow
-                                        } else {
-                                            Icons.Default.Pause
+                                    OutlinedButton(
+                                        onClick = {
+                                            triggerHaptic(HapticFeedbackType.TextHandleMove)
+                                            if (telemetry.phase == RecordingPhase.PAUSED) {
+                                                viewModel.resumeRecording()
+                                            } else {
+                                                viewModel.pauseRecording()
+                                            }
                                         },
-                                        contentDescription = if (telemetry.phase == RecordingPhase.PAUSED) {
-                                            "Resume recording"
-                                        } else {
-                                            "Pause recording"
-                                        },
-                                        tint = MaterialTheme.colorScheme.onBackground,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = if (telemetry.phase == RecordingPhase.PAUSED) "Resume" else "Pause",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                        maxLines = 1
-                                    )
+                                        shape = RoundedCornerShape(22.dp),
+                                        border = BorderStroke(1.dp, RecruitTapeTokens.colors.hairlineStrong),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                        modifier = Modifier
+                                            .widthIn(min = 84.dp)
+                                            .height(44.dp)
+                                            .testTag("pause_resume_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = if (telemetry.phase == RecordingPhase.PAUSED) {
+                                                Icons.Default.PlayArrow
+                                            } else {
+                                                Icons.Default.Pause
+                                            },
+                                            contentDescription = if (telemetry.phase == RecordingPhase.PAUSED) {
+                                                "Resume recording"
+                                            } else {
+                                                "Pause recording"
+                                            },
+                                            tint = MaterialTheme.colorScheme.onBackground,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(
+                                            text = if (telemetry.phase == RecordingPhase.PAUSED) "Resume" else "Pause",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -880,7 +777,7 @@ fun RecordScreen(
                         .weight(1f),
                     contentAlignment = Alignment.TopCenter
                 ) {
-                    val expandedBodyHeight = (maxHeight - 66.dp).coerceIn(136.dp, 360.dp)
+                    val expandedBodyHeight = (maxHeight - 56.dp).coerceIn(136.dp, 380.dp)
                     LiveTranscriptPanel(
                         entries = telemetry.liveTranscriptLines,
                         liveDraftText = telemetry.liveDraftText,
@@ -910,5 +807,174 @@ fun RecordScreen(
             onOpenSettings = onOpenSettings,
             onDismiss = { showModelSwitcherSheet = false }
         )
+    }
+}
+
+@Composable
+private fun RecordingDeckStatusChip(
+    phase: RecordingPhase,
+    isSpeechDetected: Boolean,
+    audioLevelProvider: () -> com.example.audio.LiveAudioLevel,
+    modifier: Modifier = Modifier
+) {
+    val colors = RecruitTapeTokens.colors
+    val smooth = RecruitTapeTokens.prefs.smoothAnimations
+    val accessibilityLabel = when (phase) {
+        RecordingPhase.RECORDING -> if (isSpeechDetected) "Capturing speech" else "Listening"
+        RecordingPhase.PAUSED -> "Paused"
+        RecordingPhase.SAVING -> "Saving"
+        RecordingPhase.IDLE -> "Ready"
+    }
+
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            phase == RecordingPhase.RECORDING && isSpeechDetected -> colors.studioAccentContainer
+            phase == RecordingPhase.RECORDING -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+            phase == RecordingPhase.PAUSED -> colors.modifiedContainer
+            else -> MaterialTheme.colorScheme.surfaceVariant
+        },
+        animationSpec = tween(if (smooth) 220 else 0),
+        label = "deckStatusContainer"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            phase == RecordingPhase.RECORDING && isSpeechDetected -> colors.studioAccent.copy(alpha = 0.34f)
+            phase == RecordingPhase.PAUSED -> colors.modifiedInk.copy(alpha = 0.24f)
+            else -> colors.hairline
+        },
+        animationSpec = tween(if (smooth) 220 else 0),
+        label = "deckStatusBorder"
+    )
+
+    Surface(
+        modifier = modifier
+            .height(28.dp)
+            .semantics { contentDescription = accessibilityLabel },
+        shape = RoundedCornerShape(14.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = 0.dp
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 11.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedContent(
+                targetState = phase == RecordingPhase.RECORDING,
+                transitionSpec = {
+                    val dur = if (smooth) 180 else 0
+                    fadeIn(tween(dur)) togetherWith fadeOut(tween(dur))
+                },
+                label = "statusChipMode"
+            ) { recordingActive ->
+                if (recordingActive) {
+                    SmoothAudioWaveIcon(
+                        isSpeechDetected = isSpeechDetected,
+                        audioLevelProvider = audioLevelProvider
+                    )
+                } else {
+                    val labelText = when (phase) {
+                        RecordingPhase.PAUSED -> "Paused"
+                        RecordingPhase.SAVING -> "Saving"
+                        else -> "Ready"
+                    }
+                    val textColor = when (phase) {
+                        RecordingPhase.PAUSED -> colors.modifiedInk
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Text(
+                        text = labelText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = textColor,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmoothAudioWaveIcon(
+    isSpeechDetected: Boolean,
+    audioLevelProvider: () -> com.example.audio.LiveAudioLevel
+) {
+    val colors = RecruitTapeTokens.colors
+    val smooth = RecruitTapeTokens.prefs.smoothAnimations
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val speechState by rememberUpdatedState(isSpeechDetected)
+    val levelProviderState by rememberUpdatedState(audioLevelProvider)
+
+    val phaseState = remember { mutableFloatStateOf(0f) }
+    val energyState = remember { mutableFloatStateOf(0f) }
+    val tick = remember { mutableLongStateOf(0L) }
+
+    val waveTint by animateColorAsState(
+        targetValue = if (isSpeechDetected) {
+            colors.studioAccent
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+        },
+        animationSpec = tween(if (smooth) 220 else 0),
+        label = "statusWaveTint"
+    )
+
+    LaunchedEffect(smooth, lifecycleOwner) {
+        if (!smooth) {
+            energyState.floatValue = if (speechState) 0.55f else 0.14f
+            tick.longValue = tick.longValue + 1L
+            return@LaunchedEffect
+        }
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var lastNanos = 0L
+            while (true) {
+                withFrameNanos { now ->
+                    if (lastNanos == 0L) {
+                        lastNanos = now
+                        return@withFrameNanos
+                    }
+                    val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+                    lastNanos = now
+
+                    val rawAmp = levelProviderState().amplitude.coerceIn(0f, 1f)
+                    val targetEnergy = if (speechState) {
+                        maxOf(0.32f, rawAmp * 1.15f).coerceAtMost(1f)
+                    } else {
+                        (0.12f + rawAmp * 0.25f).coerceAtMost(0.30f)
+                    }
+                    val responseRate = if (targetEnergy > energyState.floatValue) 12f else 5.5f
+                    energyState.floatValue += (targetEnergy - energyState.floatValue) * (dt * responseRate).coerceAtMost(1f)
+                    phaseState.floatValue += dt * if (speechState) 6.2f else 2.6f
+                    tick.longValue = tick.longValue + 1L
+                }
+            }
+        }
+    }
+
+    Canvas(modifier = Modifier.size(width = 28.dp, height = 14.dp)) {
+        tick.longValue
+        val barCount = 5
+        val envelope = floatArrayOf(0.46f, 0.82f, 1.0f, 0.82f, 0.46f)
+        val strokePx = 2.1.dp.toPx()
+        val spacing = (size.width - strokePx) / (barCount - 1)
+        val centerY = size.height / 2f
+        val energy = energyState.floatValue
+        val phase = phaseState.floatValue
+        val minHalf = 1.4.dp.toPx()
+        val maxHalf = (size.height - strokePx) / 2f
+
+        for (i in 0 until barCount) {
+            val wave = kotlin.math.sin((phase - i * 0.85f).toDouble()).toFloat() * 0.5f + 0.5f
+            val hFrac = (0.16f + energy * (0.45f + 0.55f * wave)) * envelope[i]
+            val halfH = (minHalf + (maxHalf - minHalf) * hFrac).coerceIn(minHalf, maxHalf)
+            val x = strokePx / 2f + i * spacing
+            drawLine(
+                color = waveTint,
+                start = Offset(x, centerY - halfH),
+                end = Offset(x, centerY + halfH),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+        }
     }
 }

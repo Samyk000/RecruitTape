@@ -25,6 +25,25 @@ internal object SummaryPromptSupport {
         return ((base + scaled) / 2).coerceIn(620, 1700)
     }
 
+    /**
+     * Scales output token cap cleanly to transcript length so brief/casual conversations
+     * do not get huge token budgets that tempt small 2B–3B models into hallucinated padding.
+     */
+    fun resolvePassOutputTokenCap(
+        transcriptChars: Int,
+        maxBudgetTokens: Int,
+        hasTemplate: Boolean
+    ): Int {
+        val safeMax = maxBudgetTokens.coerceAtLeast(192)
+        val cap = when {
+            transcriptChars <= 750 -> if (hasTemplate) 300 else 220
+            transcriptChars <= 1_800 -> if (hasTemplate) 420 else 340
+            transcriptChars <= 4_000 -> if (hasTemplate) 600 else 500
+            else -> safeMax
+        }
+        return cap.coerceIn(192, safeMax)
+    }
+
     fun buildSummarySystemPrompt(
         template: SummaryTemplateEntity?,
         hasBookmarks: Boolean,
@@ -45,9 +64,10 @@ internal object SummaryPromptSupport {
         if (template == null) {
             return """
                 You are a meticulous, strictly factual meeting and conversation analyst.
-                Produce a thorough, well-detailed Markdown summary that preserves specific context, nuance, numbers, tools, and decisions discussed—do NOT force rigid boilerplate headings.
+                Produce a clear, well-structured Markdown summary matching the actual length and depth of the conversation—do NOT force rigid boilerplate headings.
                 Guidelines:
-                - Choose a clean structure tailored to what was actually discussed (brief overview followed by topic sections and detailed bullets).
+                - Choose a clean structure tailored to what was actually discussed (brief overview plus concise topic bullets).
+                - If the conversation is short or casual with no formal decisions or tasks, summarize ONLY what was actually spoken—never invent roles, projects, decisions, or action items.
                 - Keep bullets ultra-clean by putting the timestamp only at the end without parentheses, e.g.: `- **[Topic]:** Specific factual detail, reasoning, or outcome. [MM:SS]`
                 - Preserve key points, concrete details, questions/answers if they occurred, decisions, and next steps. $speakerRule $bookmarkRule
                 - $groundingRule
@@ -119,7 +139,7 @@ internal object SummaryPromptSupport {
             Rules:
             - Place the matching [MM:SS] timestamp cleanly at the end of every extracted bullet (no parentheses).
             - $speakerClause
-            - Include only facts explicitly spoken in this segment—never guess, generalize, or invent missing context.
+            - Include only facts explicitly spoken in this segment—never guess, generalize, or invent missing context; keep output concise if the segment is brief.
             - Output clean Markdown bullets ("- **[Topic]:** ... [MM:SS]"), no preamble or code fences.
         """.trimIndent()
     }

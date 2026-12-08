@@ -1,6 +1,5 @@
 package com.example.ui.viewmodel
 
-import android.content.Intent
 import com.example.audio.RecordingPhase
 import com.example.audio.RecordingStateHolder
 import com.example.audio.RecordingTelemetry
@@ -8,7 +7,6 @@ import com.example.data.AppAccentColor
 import com.example.data.AppSettings
 import com.example.data.AppThemeMode
 import com.example.data.AudioArchiveFormat
-import com.example.data.AudioCaptureMode
 import com.example.data.InferenceEngineMode
 import com.example.data.MeetingEntity
 import com.example.data.MeetingSummaryEntity
@@ -65,7 +63,6 @@ class RecorderViewModelTest {
         fakeSettings.state.value = AppSettings(
             archiveFormat = AudioArchiveFormat.WAV_PCM,
             vadThresholdDb = -38f,
-            captureMode = AudioCaptureMode.APP_AUDIO_AND_MIC,
             liveTranscriptEnabled = true
         )
         val collectJob = Job()
@@ -78,7 +75,7 @@ class RecorderViewModelTest {
         collectJob.cancel()
 
         assertEquals(AudioArchiveFormat.WAV_PCM, fakeGateway.startedArchiveFormat)
-        assertEquals(AudioCaptureMode.APP_AUDIO_AND_MIC, fakeGateway.startedCaptureMode)
+        assertEquals(-38f, fakeGateway.startedVadThresholdDb)
         assertTrue(fakeGateway.startedLiveTranscript == true)
     }
 
@@ -115,7 +112,7 @@ class RecorderViewModelTest {
 
     private class FakeRecordingGateway : RecordingServiceGateway {
         var startedArchiveFormat: String? = null
-        var startedCaptureMode: AudioCaptureMode? = null
+        var startedVadThresholdDb: Float? = null
         var startedLiveTranscript: Boolean? = null
         val liveTranscriptUpdates = mutableListOf<Boolean>()
 
@@ -123,13 +120,10 @@ class RecorderViewModelTest {
             title: String,
             archiveFormat: String,
             vadThresholdDb: Float,
-            captureMode: AudioCaptureMode,
-            liveTranscriptEnabled: Boolean,
-            projectionResultCode: Int,
-            projectionData: Intent?
+            liveTranscriptEnabled: Boolean
         ) {
             startedArchiveFormat = archiveFormat
-            startedCaptureMode = captureMode
+            startedVadThresholdDb = vadThresholdDb
             startedLiveTranscript = liveTranscriptEnabled
         }
 
@@ -156,9 +150,6 @@ class RecorderViewModelTest {
         override suspend fun setShowConsentChecklist(show: Boolean) = Unit
         override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
         override suspend fun setDefaultSummaryTemplateId(templateId: String) = Unit
-        override suspend fun setCaptureMode(mode: AudioCaptureMode) {
-            state.value = state.value.copy(captureMode = mode)
-        }
         override suspend fun setLiveTranscriptEnabled(enabled: Boolean) {
             state.value = state.value.copy(liveTranscriptEnabled = enabled)
         }

@@ -2,7 +2,6 @@ package com.example.audio
 
 import androidx.compose.runtime.Immutable
 import com.example.data.AudioArchiveFormat
-import com.example.data.AudioCaptureMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,8 +49,6 @@ data class RecordingTelemetry(
     val aecBypassed: Boolean = true,
     val audioSourceLabel: String = "UNPROCESSED (AEC Off)",
     val audioFormat: String = AudioArchiveFormat.M4A_AAC,
-    val captureMode: AudioCaptureMode = AudioCaptureMode.SPEAKERPHONE_ROOM,
-    val internalAudioActive: Boolean = false,
     val captureNotice: String? = null,
     val liveTranscriptLines: List<LiveTranscriptEntry> = emptyList(),
     val liveDraftText: String = "",

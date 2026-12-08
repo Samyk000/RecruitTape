@@ -1,13 +1,10 @@
 package com.example.domain
 
-import android.app.Activity
-import android.content.Intent
 import android.net.Uri
 import com.example.audio.PlaybackState
 import com.example.data.AppAccentColor
 import com.example.data.AppSettings
 import com.example.data.AppThemeMode
-import com.example.data.AudioCaptureMode
 import com.example.data.InferenceEngineMode
 import com.example.data.LocalModelEntity
 import com.example.data.MeetingEntity
@@ -73,7 +70,6 @@ interface AppSettingsStore {
     suspend fun setOnboardingCompleted(completed: Boolean)
     suspend fun setDefaultSummaryTemplateId(templateId: String)
     suspend fun markBuiltInTemplateDismissed(templateId: String) {}
-    suspend fun setCaptureMode(mode: AudioCaptureMode)
     suspend fun setLiveTranscriptEnabled(enabled: Boolean)
     suspend fun setThemeMode(mode: AppThemeMode)
     suspend fun setAccentColor(accent: AppAccentColor)
@@ -98,10 +94,7 @@ interface RecordingServiceGateway {
         title: String,
         archiveFormat: String,
         vadThresholdDb: Float,
-        captureMode: AudioCaptureMode,
-        liveTranscriptEnabled: Boolean,
-        projectionResultCode: Int = Activity.RESULT_CANCELED,
-        projectionData: Intent? = null
+        liveTranscriptEnabled: Boolean
     )
     fun pauseRecording()
     fun resumeRecording()

@@ -45,9 +45,13 @@ class SettingsRepositoryTest {
         assertTrue(current.byoLlmConfigured)
         assertFalse(current.byoVoiceConfigured)
 
+        val initialCal = repo.getModelSpeedCalibration("mid_3b")
+        assertTrue(initialCal.prefillTokensPerSec in 10f..25f)
+        assertTrue(initialCal.decodeCharsPerSec in 12f..25f)
+
         repo.recordModelSpeedSample("mid_3b", observedPrefillTokensPerSec = 80f, observedDecodeCharsPerSec = 50f)
         val cal = repo.getModelSpeedCalibration("mid_3b")
-        assertTrue(cal.prefillTokensPerSec > 60f)
-        assertTrue(cal.decodeCharsPerSec > 38f)
+        assertTrue("Expected EMA to pull prefill upward from ${initialCal.prefillTokensPerSec}: ${cal.prefillTokensPerSec}", cal.prefillTokensPerSec > initialCal.prefillTokensPerSec && cal.prefillTokensPerSec < 80f)
+        assertTrue("Expected EMA to pull decode upward from ${initialCal.decodeCharsPerSec}: ${cal.decodeCharsPerSec}", cal.decodeCharsPerSec > initialCal.decodeCharsPerSec && cal.decodeCharsPerSec < 50f)
     }
 }

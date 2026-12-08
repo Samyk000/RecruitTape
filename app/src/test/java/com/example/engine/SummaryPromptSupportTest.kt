@@ -227,4 +227,24 @@ class SummaryPromptSupportTest {
         assertTrue(copied.contains("• Purpose: Discussed Kotlin backend hiring timeline and Compose UI polish."))
         assertTrue(copied.contains("• Backend Setup: Provision Kubernetes sandbox by Friday."))
     }
+
+    @Test
+    fun `resolvePassOutputTokenCap scales proportionally for short conversations`() {
+        assertEquals(220, SummaryPromptSupport.resolvePassOutputTokenCap(transcriptChars = 400, maxBudgetTokens = 720, hasTemplate = false))
+        assertEquals(300, SummaryPromptSupport.resolvePassOutputTokenCap(transcriptChars = 400, maxBudgetTokens = 720, hasTemplate = true))
+        assertEquals(340, SummaryPromptSupport.resolvePassOutputTokenCap(transcriptChars = 1_200, maxBudgetTokens = 720, hasTemplate = false))
+        assertEquals(500, SummaryPromptSupport.resolvePassOutputTokenCap(transcriptChars = 3_000, maxBudgetTokens = 720, hasTemplate = false))
+        assertEquals(620, SummaryPromptSupport.resolvePassOutputTokenCap(transcriptChars = 8_000, maxBudgetTokens = 620, hasTemplate = false))
+    }
+
+    @Test
+    fun `no template system prompt includes anti-hallucination guard for casual chats`() {
+        val prompt = SummaryPromptSupport.buildSummarySystemPrompt(
+            template = null,
+            hasBookmarks = false,
+            hasSpeakers = false
+        )
+        assertTrue(prompt.contains("never invent roles, projects, decisions, or action items"))
+        assertTrue(prompt.contains("GROUNDING CONTRACT"))
+    }
 }

@@ -42,7 +42,7 @@
 
 ## Features
 
-- **Flexible Call & Meeting Capture:** Record **Speakerphone / Room** calls or capture **Zoom / Teams + Mic** directly on-device (`M4A` compact or lossless `WAV`), with reliable background foreground recording and live streaming captions.
+- **Clean Room & Call Capture:** Capture **Speakerphone / Room** phone calls and laptop meetings directly on-device (`M4A` compact or lossless `WAV`), with reliable background foreground recording and live streaming captions.
 - **Voice-Reactive Solve Orb:** Clean 3D dot-constellation audio visualizer paired with live timing, speech detection, and quick bookmarking.
 - **Persistent Header Status:** Minimal floating header pills show live recording (`Rec · MM:SS`) or background transcription/summarization progress across tabs—tap to jump straight back.
 - **Speaker Diarization & Fast Search:** Splits multi-speaker turns cleanly with tap-to-rename speaker tags, synchronized audio scrubbing, and full-text transcript search powered by SQLite `FTS4`.
@@ -68,7 +68,7 @@ Mix and match **On-Device** and **Cloud BYO** independently for Voice (STT) and 
 
 - **UI:** 100% Kotlin, Jetpack Compose (Material 3), custom Canvas motion, edge-to-edge system insets.
 - **Storage:** Room SQLite (`v5` with `Fts4` full-text search) + Jetpack DataStore (`allowBackup="false"`, zero cloud sync of recordings or transcripts).
-- **Audio & Processing:** Foreground `AudioRecord` / `MediaProjection` capture, on-demand 16 kHz decoding with automatic scratch cleanup, and map-reduce summarization for long meetings.
+- **Audio & Processing:** Foreground `AudioRecord` microphone capture, on-demand 16 kHz decoding with automatic scratch cleanup, and map-reduce summarization for long meetings.
 - **Inference:** Native `arm64-v8a` / `x86_64` via Sherpa-ONNX & Llamatik (`llama.cpp` / `whisper.cpp`), plus streaming OkHttp SSE for Cloud BYO.
 
 ---

@@ -1,8 +1,6 @@
 package com.example.audio
 
 import android.content.Context
-import android.content.Intent
-import com.example.data.AudioCaptureMode
 import com.example.domain.RecordingServiceGateway
 
 class AndroidRecordingGateway(
@@ -13,10 +11,7 @@ class AndroidRecordingGateway(
         title: String,
         archiveFormat: String,
         vadThresholdDb: Float,
-        captureMode: AudioCaptureMode,
-        liveTranscriptEnabled: Boolean,
-        projectionResultCode: Int,
-        projectionData: Intent?
+        liveTranscriptEnabled: Boolean
     ) {
         RecordingForegroundService.startRecording(
             context = appContext,
@@ -24,10 +19,7 @@ class AndroidRecordingGateway(
             linkedJdId = null,
             archiveFormat = archiveFormat,
             vadThresholdDb = vadThresholdDb,
-            captureMode = captureMode,
-            liveTranscriptEnabled = liveTranscriptEnabled,
-            projectionResultCode = projectionResultCode,
-            projectionData = projectionData
+            liveTranscriptEnabled = liveTranscriptEnabled
         )
     }
 

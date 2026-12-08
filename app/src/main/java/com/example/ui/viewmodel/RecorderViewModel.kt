@@ -1,7 +1,5 @@
 package com.example.ui.viewmodel
 
-import android.app.Activity
-import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -10,7 +8,6 @@ import com.example.audio.RecordingPhase
 import com.example.audio.RecordingStateHolder
 import com.example.audio.RecordingTelemetry
 import com.example.data.AppSettings
-import com.example.data.AudioCaptureMode
 import com.example.domain.AppSettingsStore
 import com.example.domain.MeetingArchiveRepository
 import com.example.domain.RecordingServiceGateway
@@ -33,10 +30,6 @@ class RecorderViewModel(
         initialValue = AppSettings()
     )
 
-    fun setCaptureMode(mode: AudioCaptureMode) {
-        viewModelScope.launch { settingsRepository.setCaptureMode(mode) }
-    }
-
     fun setLiveTranscriptEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setLiveTranscriptEnabled(enabled) }
         val phase = telemetry.value.phase
@@ -53,19 +46,13 @@ class RecorderViewModel(
         viewModelScope.launch { settingsRepository.setShowConsentChecklist(true) }
     }
 
-    fun startRecording(
-        projectionResultCode: Int = Activity.RESULT_CANCELED,
-        projectionData: Intent? = null
-    ) {
+    fun startRecording() {
         val currentSettings = settings.value
         recordingGateway.startRecording(
             title = "",
             archiveFormat = currentSettings.archiveFormat,
             vadThresholdDb = currentSettings.vadThresholdDb,
-            captureMode = currentSettings.captureMode,
-            liveTranscriptEnabled = currentSettings.liveTranscriptEnabled,
-            projectionResultCode = projectionResultCode,
-            projectionData = projectionData
+            liveTranscriptEnabled = currentSettings.liveTranscriptEnabled
         )
     }
 

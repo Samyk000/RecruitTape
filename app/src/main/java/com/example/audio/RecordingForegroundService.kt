@@ -1,7 +1,6 @@
 package com.example.audio
 
 import android.Manifest
-import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,15 +14,10 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.media.projection.MediaProjection
-import android.media.projection.MediaProjectionManager
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.os.PowerManager
 import android.os.StatFs
 import android.util.Log
@@ -33,7 +27,6 @@ import com.example.MainActivity
 import com.example.R
 import com.example.RecruitTapeApp
 import com.example.data.AudioArchiveFormat
-import com.example.data.AudioCaptureMode
 import com.example.data.InferenceEngineMode
 import com.example.data.MeetingEntity
 import com.example.data.MeetingProcessingState
@@ -57,7 +50,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.math.sqrt
-import kotlin.math.tanh
 
 private const val TAG = "RecordingFgService"
 
@@ -128,28 +120,14 @@ class RecordingForegroundService : Service() {
                 val linkedJdId = intent.getLongExtra(EXTRA_LINKED_JD_ID, -1L).takeIf { it > 0 }
                 val archiveFormat = intent.getStringExtra(EXTRA_ARCHIVE_FORMAT) ?: AudioArchiveFormat.M4A_AAC
                 val vadThresholdDb = intent.getFloatExtra(EXTRA_VAD_THRESHOLD_DB, -35f)
-                val captureModeName = intent.getStringExtra(EXTRA_CAPTURE_MODE)
-                val captureMode = captureModeName?.let {
-                    runCatching { AudioCaptureMode.valueOf(it) }.getOrNull()
-                } ?: AudioCaptureMode.SPEAKERPHONE_ROOM
                 val liveEnabled = intent.getBooleanExtra(EXTRA_LIVE_TRANSCRIPT_ENABLED, true)
-                val projectionResultCode = intent.getIntExtra(EXTRA_PROJECTION_RESULT_CODE, Activity.RESULT_CANCELED)
-                @Suppress("DEPRECATION")
-                val projectionData: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    intent.getParcelableExtra(EXTRA_PROJECTION_DATA, Intent::class.java)
-                } else {
-                    intent.getParcelableExtra(EXTRA_PROJECTION_DATA)
-                }
 
                 startRecordingSession(
                     requestedTitle = title,
                     linkedJdId = linkedJdId,
                     archiveFormat = archiveFormat,
                     vadThresholdDb = vadThresholdDb,
-                    captureMode = captureMode,
-                    liveEnabled = liveEnabled,
-                    projectionResultCode = projectionResultCode,
-                    projectionData = projectionData
+                    liveEnabled = liveEnabled
                 )
             }
             ACTION_PAUSE -> {
@@ -208,10 +186,7 @@ class RecordingForegroundService : Service() {
         linkedJdId: Long?,
         archiveFormat: String,
         vadThresholdDb: Float,
-        captureMode: AudioCaptureMode,
-        liveEnabled: Boolean,
-        projectionResultCode: Int,
-        projectionData: Intent?
+        liveEnabled: Boolean
     ) {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
@@ -237,31 +212,11 @@ class RecordingForegroundService : Service() {
             return
         }
 
-        val hasProjectionConsent = captureMode == AudioCaptureMode.APP_AUDIO_AND_MIC &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            projectionResultCode == Activity.RESULT_OK &&
-            projectionData != null
-
         val notification = buildNotification(paused = false, elapsedMs = 0L, interrupted = false)
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val fgsTypes = if (hasProjectionConsent) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-                } else {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                }
-                startForeground(NOTIFICATION_ID, notification, fgsTypes)
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to start foreground service with mediaProjection, falling back to microphone", e)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
         }
 
         acquireWakeLock()
@@ -281,10 +236,7 @@ class RecordingForegroundService : Service() {
                 meetingTitle = meetingTitle,
                 linkedJdId = linkedJdId,
                 archiveFormat = archiveFormat,
-                vadThresholdDb = vadThresholdDb,
-                captureMode = captureMode,
-                projectionResultCode = if (hasProjectionConsent) projectionResultCode else Activity.RESULT_CANCELED,
-                projectionData = if (hasProjectionConsent) projectionData else null
+                vadThresholdDb = vadThresholdDb
             )
         }
     }
@@ -299,10 +251,7 @@ class RecordingForegroundService : Service() {
         meetingTitle: String,
         linkedJdId: Long?,
         archiveFormat: String,
-        vadThresholdDb: Float,
-        captureMode: AudioCaptureMode,
-        projectionResultCode: Int,
-        projectionData: Intent?
+        vadThresholdDb: Float
     ) {
         val setup = createOptimalAudioRecord()
         if (setup == null) {
@@ -319,53 +268,6 @@ class RecordingForegroundService : Service() {
         }
 
         val (audioRecord, sampleRateHz, sourceLabel, minBufferBytes) = setup
-
-        // Optional Android 10+ Internal App Audio capture (Zoom / Teams / VoIP)
-        var mediaProjection: MediaProjection? = null
-        var internalAudioRecord: AudioRecord? = null
-        var internalReaderJob: Job? = null
-        val internalAudioRing = SynchronizedPcmRing(capacitySamples = sampleRateHz * 2)
-        val internalActive = AtomicBoolean(false)
-        var initialCaptureNotice: String? = null
-
-        if (captureMode == AudioCaptureMode.APP_AUDIO_AND_MIC &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            projectionResultCode == Activity.RESULT_OK &&
-            projectionData != null
-        ) {
-            try {
-                val mpm = getSystemService(MediaProjectionManager::class.java)
-                val proj = mpm.getMediaProjection(projectionResultCode, projectionData)
-                if (proj != null) {
-                    mediaProjection = proj
-                    proj.registerCallback(
-                        object : MediaProjection.Callback() {
-                            override fun onStop() {
-                                if (internalActive.getAndSet(false)) {
-                                    RecordingStateHolder.update {
-                                        it.copy(
-                                            internalAudioActive = false,
-                                            captureNotice = "App audio share stopped—continuing with microphone capture."
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                        Handler(Looper.getMainLooper())
-                    )
-                    val playbackRecord = createInternalPlaybackRecord(proj, sampleRateHz)
-                    if (playbackRecord != null) {
-                        internalAudioRecord = playbackRecord
-                        internalActive.set(true)
-                    } else {
-                        initialCaptureNotice = "App audio capture unavailable on this device—recording via microphone."
-                    }
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "AudioPlaybackCapture init failed, falling back to mic capture", e)
-                initialCaptureNotice = "App audio unavailable—recording via microphone (use Speaker for phone calls)."
-            }
-        }
 
         val recordingsDir = File(filesDir, "recordings").apply { mkdirs() }
         val stamp = System.currentTimeMillis()
@@ -417,11 +319,9 @@ class RecordingForegroundService : Service() {
                 title = meetingTitle,
                 sampleRateHz = sampleRateHz,
                 aecBypassed = true,
-                audioSourceLabel = if (internalActive.get()) "App Audio + Mic" else sourceLabel,
+                audioSourceLabel = sourceLabel,
                 audioFormat = effectiveFormat,
-                captureMode = captureMode,
-                internalAudioActive = internalActive.get(),
-                captureNotice = initialCaptureNotice,
+                captureNotice = null,
                 liveTranscriptLines = emptyList(),
                 liveDraftText = "",
                 liveTranscriptStatus = if (liveTranscriptEnabled.get()) "Listening…" else "Off",
@@ -431,7 +331,6 @@ class RecordingForegroundService : Service() {
 
         val readChunkSamples = (sampleRateHz / 20).coerceAtLeast(minBufferBytes / 2) // ~50ms frame
         val micBuffer = ShortArray(readChunkSamples)
-        val internalFrame = ShortArray(readChunkSamples)
         val mixedBuffer = ShortArray(readChunkSamples)
 
         // Far-end soft-knee AGC envelope follower for speakerphone clarity
@@ -452,8 +351,6 @@ class RecordingForegroundService : Service() {
         var speechInChunkMs = 0L
         var trailingSilenceMs = 0L
         var lastPartialSentElapsedMs = 0L
-        var internalAudioEnergyFrames = 0
-        var noticedZeroInternalWarn = false
 
         var recordedSamples = 0L
         var speechAccumMs = 0L
@@ -464,22 +361,6 @@ class RecordingForegroundService : Service() {
 
         try {
             audioRecord.startRecording()
-
-            if (internalAudioRecord != null && internalActive.get()) {
-                val appRecord = internalAudioRecord
-                appRecord.startRecording()
-                internalReaderJob = serviceScope.launch(Dispatchers.IO) {
-                    val readBuf = ShortArray(readChunkSamples)
-                    while (isActive && !isStopping.get() && internalActive.get()) {
-                        val n = runCatching { appRecord.read(readBuf, 0, readBuf.size) }.getOrDefault(-1)
-                        if (n > 0) {
-                            internalAudioRing.write(readBuf, n)
-                        } else if (n < 0) {
-                            break
-                        }
-                    }
-                }
-            }
 
             while (serviceScope.isActive && !isStopping.get()) {
                 val readCount = audioRecord.read(micBuffer, 0, micBuffer.size)
@@ -500,44 +381,12 @@ class RecordingForegroundService : Service() {
                 consecutiveReadErrors = 0
 
                 if (isPaused.get()) {
-                    internalAudioRing.drain(readCount)
                     continue
                 }
 
-                // Mix App Audio + Mic OR apply gentle far-end voice leveler for Speakerphone calls
-                val activeOutputBuffer: ShortArray = if (internalActive.get()) {
-                    val internalRead = internalAudioRing.read(internalFrame, readCount)
-                    var internalPeak = 0
-                    for (i in 0 until readCount) {
-                        val appSample = if (i < internalRead) internalFrame[i].toInt() else 0
-                        if (abs(appSample) > internalPeak) internalPeak = abs(appSample)
-                        val micSample = micBuffer[i].toInt()
-                        // Soft-knee limiter mix so both local mic & remote call voices stay crisp without clipping
-                        val summed = (micSample * 0.85f + appSample * 1.05f) / 32768f
-                        val shaped = if (abs(summed) > 0.88f) tanh(summed.toDouble()).toFloat() else summed
-                        mixedBuffer[i] = (shaped * 32767f).toInt().coerceIn(-32768, 32767).toShort()
-                    }
-                    if (internalPeak > 180) {
-                        internalAudioEnergyFrames++
-                    }
-                    // If after ~12 seconds in App Audio mode internal stream is pure zeros, inform user gently
-                    if (!noticedZeroInternalWarn &&
-                        currentElapsedMs > 12_000L &&
-                        internalAudioEnergyFrames == 0
-                    ) {
-                        noticedZeroInternalWarn = true
-                        RecordingStateHolder.update {
-                            it.copy(
-                                captureNotice = "No internal app audio detected yet—if this app blocks internal capture or is a cellular call, turn on Speakerphone."
-                            )
-                        }
-                    }
-                    mixedBuffer
-                } else {
-                    // Speakerphone / Room mode: gentle far-end voice leveler (lifts quiet far-end voices up to +8 dB)
-                    agcGain = applyGentleVoiceLeveler(micBuffer, mixedBuffer, readCount, agcGain)
-                    mixedBuffer
-                }
+                // Gentle far-end voice leveler for room / laptop speakers (lifts quiet far-end voices up to +8 dB)
+                agcGain = applyGentleVoiceLeveler(micBuffer, mixedBuffer, readCount, agcGain)
+                val activeOutputBuffer: ShortArray = mixedBuffer
 
                 // Write intact original audio (never strip silence)
                 m4aEncoder?.writeSamples(activeOutputBuffer, readCount)
@@ -743,11 +592,6 @@ class RecordingForegroundService : Service() {
             livePartialChannel.close()
             liveFinalChannel.close()
             liveWorkerJob.cancel()
-            internalActive.set(false)
-            internalReaderJob?.cancel()
-            runCatching { internalAudioRecord?.stop() }
-            runCatching { internalAudioRecord?.release() }
-            runCatching { mediaProjection?.stop() }
             runCatching { audioRecord.stop() }
             runCatching { audioRecord.release() }
             runCatching { m4aEncoder?.close() }
@@ -797,7 +641,6 @@ class RecordingForegroundService : Service() {
                     lastSavedMeetingTitle = if (savedId != null) meetingTitle else "",
                     lastSavedDurationMs = if (savedId != null) totalMs else 0L,
                     audioFormat = effectiveFormat,
-                    captureMode = captureMode,
                     captureNotice = finalNoticeAfterStop,
                     linkedJdId = linkedJdId
                 )
@@ -989,53 +832,6 @@ class RecordingForegroundService : Service() {
         }
     }
 
-    private fun createInternalPlaybackRecord(
-        mediaProjection: MediaProjection,
-        sampleRateHz: Int
-    ): AudioRecord? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
-        return try {
-            val config = AudioPlaybackCaptureConfiguration.Builder(mediaProjection)
-                .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
-                .addMatchingUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                .addMatchingUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING)
-                .addMatchingUsage(AudioAttributes.USAGE_GAME)
-                .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-                .build()
-
-            val format = AudioFormat.Builder()
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(sampleRateHz)
-                .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
-                .build()
-
-            val minBuf = AudioRecord.getMinBufferSize(
-                sampleRateHz,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT
-            )
-            val bufSize = (minBuf * 4).coerceAtLeast(sampleRateHz * 2 / 4)
-
-            val ar = AudioRecord.Builder()
-                .setAudioFormat(format)
-                .setBufferSizeInBytes(bufSize)
-                .setAudioPlaybackCaptureConfig(config)
-                .build()
-            if (ar.state == AudioRecord.STATE_INITIALIZED) {
-                ar
-            } else {
-                ar.release()
-                null
-            }
-        } catch (e: SecurityException) {
-            Log.w(TAG, "AudioPlaybackCapture SecurityException", e)
-            null
-        } catch (e: Exception) {
-            Log.w(TAG, "AudioPlaybackCapture failed", e)
-            null
-        }
-    }
-
     private data class AudioRecordSetup(
         val record: AudioRecord,
         val sampleRateHz: Int,
@@ -1194,10 +990,7 @@ class RecordingForegroundService : Service() {
         const val EXTRA_LINKED_JD_ID = "extra_linked_jd_id"
         const val EXTRA_ARCHIVE_FORMAT = "extra_archive_format"
         const val EXTRA_VAD_THRESHOLD_DB = "extra_vad_threshold_db"
-        const val EXTRA_CAPTURE_MODE = "extra_capture_mode"
         const val EXTRA_LIVE_TRANSCRIPT_ENABLED = "extra_live_transcript_enabled"
-        const val EXTRA_PROJECTION_RESULT_CODE = "extra_projection_result_code"
-        const val EXTRA_PROJECTION_DATA = "extra_projection_data"
 
         fun startRecording(
             context: Context,
@@ -1205,10 +998,7 @@ class RecordingForegroundService : Service() {
             linkedJdId: Long?,
             archiveFormat: String,
             vadThresholdDb: Float,
-            captureMode: AudioCaptureMode = AudioCaptureMode.SPEAKERPHONE_ROOM,
-            liveTranscriptEnabled: Boolean = true,
-            projectionResultCode: Int = Activity.RESULT_CANCELED,
-            projectionData: Intent? = null
+            liveTranscriptEnabled: Boolean = true
         ) {
             val intent = Intent(context, RecordingForegroundService::class.java).apply {
                 action = ACTION_START
@@ -1216,12 +1006,7 @@ class RecordingForegroundService : Service() {
                 if (linkedJdId != null) putExtra(EXTRA_LINKED_JD_ID, linkedJdId)
                 putExtra(EXTRA_ARCHIVE_FORMAT, archiveFormat)
                 putExtra(EXTRA_VAD_THRESHOLD_DB, vadThresholdDb)
-                putExtra(EXTRA_CAPTURE_MODE, captureMode.name)
                 putExtra(EXTRA_LIVE_TRANSCRIPT_ENABLED, liveTranscriptEnabled)
-                if (projectionResultCode == Activity.RESULT_OK && projectionData != null) {
-                    putExtra(EXTRA_PROJECTION_RESULT_CODE, projectionResultCode)
-                    putExtra(EXTRA_PROJECTION_DATA, projectionData)
-                }
             }
             ContextCompat.startForegroundService(context, intent)
         }

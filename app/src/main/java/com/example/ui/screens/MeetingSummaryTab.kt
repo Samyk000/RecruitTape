@@ -172,16 +172,6 @@ internal fun SummaryTabContent(
             }
         }
 
-        if (!detail.summaryError.isNullOrBlank()) {
-            item {
-                InlineStatusBanner(
-                    message = detail.summaryError,
-                    isError = true,
-                    onDismiss = onDismissSummaryError
-                )
-            }
-        }
-
         item {
             AnimatedVisibility(
                 visible = !detail.summaryNotice.isNullOrBlank(),
@@ -449,6 +439,15 @@ internal fun SummaryTabContent(
 
                 Spacer(Modifier.height(14.dp))
 
+                if (!detail.summaryError.isNullOrBlank() && !detail.isSummarizing) {
+                    InlineStatusBanner(
+                        message = detail.summaryError,
+                        isError = true,
+                        onDismiss = onDismissSummaryError
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+
                 when {
                     detail.transcript.isEmpty() -> {
                         Button(
@@ -465,7 +464,7 @@ internal fun SummaryTabContent(
                         val rawProgress = detail.summaryProgress.coerceIn(0.01f, 0.99f)
                         val animatedBarProgress by animateFloatAsState(
                             targetValue = rawProgress,
-                            animationSpec = tween(durationMillis = 260),
+                            animationSpec = tween(durationMillis = 420),
                             label = "summarySyncedBarProgress"
                         )
                         val exactPercent = (animatedBarProgress * 100f).roundToInt().coerceIn(1, 99)
